@@ -1,6 +1,5 @@
 /**
- * Regenerates the favicon set in public/ from the 16×16 pixel grid below
- * (the standard favicon set):
+ * Regenerates the favicon set in public/ from the 16×16 pixel grid below:
  *   favicon.svg, favicon.ico (16–256), favicon-192x192.png, apple-touch-icon.png
  * Needs ImageMagick (`magick`) on the PATH. Run:  node scripts/make-icons.ts
  */

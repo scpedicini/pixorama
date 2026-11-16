@@ -1,8 +1,8 @@
 # Build & deploy pixel-dioramas.specr.net (served statically by Caddy from $DEPLOY_BASE/current).
 #
-# Follows a static-site deploy pattern:
-#   - SINGLE job, no upload-artifact: Actions artifact storage is a 500 MB ACCOUNT-WIDE quota
-#     (GitHub's limit), so dist/ stays on the runner and is scp'd directly.
+# How it works:
+#   - SINGLE job, no upload-artifact: Actions artifact storage is a 500 MB ACCOUNT-WIDE quota,
+#     so dist/ stays on the runner and is scp'd directly.
 #   - Raw ssh/scp via ssh-agent with a pinned host key (SSH_KNOWN_HOSTS); no third-party actions.
 #   - Atomic release: extract into a unique per-run dir, check it, then swap `current` with a
 #     temp symlink + rename (rename(2) is atomic; `ln -sfn` unlinks then relinks).
@@ -14,9 +14,7 @@
 # Required repo secrets (Settings -> Secrets and variables -> Actions). All are secrets, not
 # variables, so they're masked in logs:
 #   SSH_HOST, SSH_USERNAME, SSH_KEY, SSH_KNOWN_HOSTS, DEPLOY_BASE
-#   DEPLOY_BASE must match Caddy's `root` for pixel-dioramas.specr.net is
-#   $DEPLOY_BASE/current (web server config), and a mismatch passes `caddy validate` but
-#   404s everything.
+#   DEPLOY_BASE must be the site's Caddy `root` minus `/current`. A mismatch passes `caddy validate` but 404s everything; the smoke test fails the deploy if so.
 
 name: Build & Deploy
 
@@ -35,7 +33,6 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  EXPECTED_DEPLOY_BASE: $DEPLOY_BASE
   SITE_URL: https://pixel-dioramas.specr.net
   # Fail fast on a dead connection instead of hanging: connect within 15 s, and give up if the
   # server stops answering keepalives for a minute.
@@ -106,10 +103,11 @@ jobs:
           for v in SSH_HOST SSH_USERNAME SSH_KEY SSH_KNOWN_HOSTS DEPLOY_BASE; do
             if [ -z "${!v:-}" ]; then echo "::error::required repo secret $v is empty"; exit 1; fi
           done
-          if [ "$DEPLOY_BASE" != "$EXPECTED_DEPLOY_BASE" ]; then
-            echo "::error::DEPLOY_BASE must be $EXPECTED_DEPLOY_BASE (Caddy's root is that + /current)"
-            exit 1
-          fi
+          # Sanity only; never echo the value. Whether it matches Caddy's root is the smoke test's job.
+          case "$DEPLOY_BASE" in
+            /?*) ;;
+            *) echo "::error::DEPLOY_BASE must be an absolute path other than /"; exit 1 ;;
+          esac
 
       - name: Trust server host key
         env:
