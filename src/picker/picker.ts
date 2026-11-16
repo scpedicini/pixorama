@@ -24,7 +24,7 @@ export async function runPicker(): Promise<void> {
         <h1>Pixel<br /><em>Dioramas</em></h1>
         <p class="lede">
           A handful of tiny pixel-art scenes, each one playing on an endless loop.
-          <span class="hint">Hover over a case to start it moving, or open it to watch full screen.</span>
+          <span class="hint">Hover over a picture to start the animation, or open it to watch full screen.</span>
         </p>
         <dl class="keys" aria-label="Keys inside a scene">
           <dt>Space</dt><dd>pause</dd>
@@ -347,7 +347,6 @@ function card(def: SceneDefinition, index: number, gaze: boolean): Card {
       <span class="hole" aria-hidden="true"></span>
       <div class="tag-in">
       <div class="tag-head">
-        <span class="no">No. ${String(index + 1).padStart(3, '0')}</span>
         <h2>${escapeHtml(title)}</h2>
         ${def.description ? `<p class="desc">${escapeHtml(def.description)}</p>` : ''}
       </div>

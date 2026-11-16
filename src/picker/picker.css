@@ -409,12 +409,6 @@ body.picker {
   background: var(--paper-deep);
   box-shadow: inset 1px 1px 0 rgba(38, 34, 29, 0.35);
 }
-.tag .no {
-  display: block;
-  color: var(--crimson);
-  letter-spacing: 0.14em;
-  margin-bottom: 0.4rem;
-}
 .tag h2 {
   font-family: var(--display-sc);
   font-weight: 400;
