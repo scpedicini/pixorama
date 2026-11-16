@@ -1,5 +1,5 @@
 /*
- * CHARD HOLLOW — a seamless-looping pixel-art diorama.
+ * MOSSFLOWER — a seamless-looping pixel-art diorama.
  *
  * Design seed:
  *   "Jacob Hashimoto, American impressionism, swiss chard"

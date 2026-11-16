@@ -3,9 +3,9 @@ import { H, W } from './layout';
 import { Scene } from './scene';
 import { LOOP } from './timing';
 
-const chardHollow: SceneDefinition = {
-  id: 'chard-hollow',
-  title: 'Chard Hollow — a rainy-day diorama',
+const mossflower: SceneDefinition = {
+  id: 'mossflower',
+  title: 'Mossflower — a rainy-day diorama',
   width: W,
   height: H,
   loopSeconds: LOOP,
@@ -14,4 +14,4 @@ const chardHollow: SceneDefinition = {
   create: () => new Scene(),
 };
 
-export default chardHollow;
+export default mossflower;

@@ -70,7 +70,7 @@ jobs:
       - name: Check the build
         run: |
           set -euo pipefail
-          for f in index.html favicon.svg favicon.ico favicon-192x192.png apple-touch-icon.png og-image.png; do
+          for f in index.html favicon.svg favicon.ico favicon-192x192.png apple-touch-icon.png og-image.png robots.txt; do
             test -f "dist/$f" || { echo "::error::dist/$f is missing"; exit 1; }
           done
           # Every asset index.html references must be in the bundle.

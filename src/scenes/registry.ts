@@ -8,7 +8,7 @@ import { type SceneDefinition, validateDefinition } from './types';
  * SceneDefinition, then add one line here. See docs/adding-a-scene.md.
  */
 export const SCENES: Record<string, () => Promise<{ default: SceneDefinition }>> = {
-  'chard-hollow': () => import('./chard-hollow'),
+  mossflower: () => import('./mossflower'),
   'cactus-dance': () => import('./cactus-dance'),
   'dragon-oven': () => import('./dragon-oven'),
   'giraffe-biting': () => import('./giraffe-biting'),
@@ -20,7 +20,7 @@ export const SCENES: Record<string, () => Promise<{ default: SceneDefinition }>>
  * Used where a scene is needed but none was named: the snapshot tool, and old
  * `?t=…` links. Explicit, so reordering SCENES can't change what they show.
  */
-export const DEFAULT_SCENE_ID = 'chard-hollow';
+export const DEFAULT_SCENE_ID = 'mossflower';
 
 /**
  * Registered and playable by URL (`?scene=starter`), but left out of the

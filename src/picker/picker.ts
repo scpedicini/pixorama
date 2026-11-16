@@ -14,7 +14,7 @@ import './picker.css';
  */
 export async function runPicker(): Promise<void> {
   document.body.className = 'picker';
-  document.title = 'Pixel Dioramas — a catalogue of small weathers';
+  document.title = 'Pixel Dioramas';
   document.body.style.setProperty('--dither', `url(${ditherTile()})`);
 
   const page = el('div', 'catalogue is-loading');
@@ -23,8 +23,8 @@ export async function runPicker(): Promise<void> {
       <header class="masthead">
         <h1>Pixel<br /><em>Dioramas</em></h1>
         <p class="lede">
-          Small worlds painted one square at a time, each turning forever on a loop
-          without a seam. <span class="hint">Hover a case to wake it; open it to fill the screen.</span>
+          A handful of tiny pixel-art scenes, each one playing on an endless loop.
+          <span class="hint">Hover over a case to start it moving, or open it to watch full screen.</span>
         </p>
         <dl class="keys" aria-label="Keys inside a scene">
           <dt>Space</dt><dd>pause</dd>

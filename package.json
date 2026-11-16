@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "type": "module",
   "packageManager": "pnpm@10.34.7",
-  "description": "A seamless-looping pixel-art diorama: a rainy medieval woodland hamlet.",
+  "description": "Pixel-art dioramas that play on an endless loop.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
@@ -13,7 +13,7 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "snap": "vitest run --config scripts/snap.config.ts --reporter=dot --silent=false",
-    "test:update-golden": "UPDATE_GOLDEN=1 vitest run src/scenes/chard-hollow",
+    "test:update-golden": "UPDATE_GOLDEN=1 vitest run src/scenes/mossflower",
     "shots": "node scripts/layout-shots.ts",
     "player-check": "node scripts/player-check.ts",
     "icons": "node scripts/make-icons.ts",

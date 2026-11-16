@@ -1,7 +1,7 @@
 /**
  * Dev tool: render frames of any scene to PNG without a browser.
  *   SCENE=<id> SNAP="t:x,y,w,h:scale;t2:..." pnpm snap
- * e.g. SCENE=chard-hollow SNAP="0;12.5:200,200,160,100:6" pnpm snap
+ * e.g. SCENE=mossflower SNAP="0;12.5:200,200,160,100:6" pnpm snap
  * Output: snaps/<scene>/t<time>[_crop].png
  */
 import { mkdirSync, writeFileSync } from 'node:fs';

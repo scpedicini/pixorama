@@ -8,7 +8,7 @@ import { Scene } from './scene';
 import { doorOpen, STORY, traveller } from './story';
 import { LOOP } from './timing';
 
-describe('chard hollow', () => {
+describe('mossflower', () => {
   it('crosses the loop seam as smoothly as any other moment (rain off)', () => {
     // Without rain, frame-to-frame change is slow, continuous motion, so a
     // jump at the wrap would stand out against ordinary steps.
@@ -18,7 +18,7 @@ describe('chard hollow', () => {
 
   /**
    * Pixel-exact regression guard for shared engine/fx changes. If you change
-   * Chard Hollow's art on purpose, refresh with: pnpm test:update-golden
+   * Mossflower's art on purpose, refresh with: pnpm test:update-golden
    */
   it('matches its golden frames', () => {
     const update = process.env.UPDATE_GOLDEN === '1';

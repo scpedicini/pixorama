@@ -56,7 +56,7 @@ Paint far to near. A typical `render(t, out)`:
 | Light | `applyLight()` for each `Light`; also pass the lights to `Rain` so drops warm up near lamps |
 | Rain and foreground | `Rain.draw` / `Rain.ripples`, then plants and blades right in front of the lens |
 
-Water reflections (`src/scenes/chard-hollow/water.ts`) are still Chard-specific. Lift them into `src/fx` when a second scene needs them.
+Water reflections (`src/scenes/mossflower/water.ts`) are still Mossflower-specific. Lift them into `src/fx` when a second scene needs them.
 
 ### The rules that keep the loop seamless
 
@@ -75,6 +75,6 @@ Water reflections (`src/scenes/chard-hollow/water.ts`) are still Chard-specific.
 
 - `pnpm test` runs the contract tests for every scene. They check that every pixel is overwritten each frame, the output is deterministic and history-independent, `frame(t) == frame(t + loop)`, and that the scene animates.
 - `SCENE=<id> SNAP="0;3.5;7:100,80,120,70:6" pnpm snap` saves full frames and zoomed crops to `snaps/<id>/`.
-- For a seam check like Chard Hollow's, use `seamStats()` from `tests/helpers/frames.ts`. Best on a variant without high-frequency noise such as rain.
+- For a seam check like Mossflower's, use `seamStats()` from `tests/helpers/frames.ts`. Best on a variant without high-frequency noise such as rain.
 - In the browser, a 1920×1080 window should show every art pixel as an exact N×N block.
-- Optional: a pixel-exact golden test (see `src/scenes/chard-hollow/chard-hollow.test.ts`) guards a finished scene against accidental changes to shared engine/fx code.
+- Optional: a pixel-exact golden test (see `src/scenes/mossflower/mossflower.test.ts`) guards a finished scene against accidental changes to shared engine/fx code.

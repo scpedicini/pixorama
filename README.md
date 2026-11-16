@@ -1,12 +1,12 @@
 # Pixel-art dioramas
 
-Seamless-looping pixel-art scenes, each rendered in software at its own
+Pixel-art scenes that play on an endless loop, each rendered in software at its own
 native resolution and shown pixel-perfect at whole-number scale.
 
 | Scene | URL | Size · loop |
 | --- | --- | --- |
 | **The catalogue**: pick a scene (hover a case to wake it; on touch screens, scroll it to mid-screen) | `/` | — |
-| **Chard Hollow**: a rainy medieval hamlet under a great oak | `?scene=chard-hollow` | 640×360 (3× at 1080p) · 32 s |
+| **Mossflower**: a rainy medieval hamlet under a great oak | `?scene=mossflower` | 640×360 (3× at 1080p) · 32 s |
 | **Cactus Fiesta**: dancing cacti on a floating desert mesa | `?scene=cactus-dance` | 640×360 (3× at 1080p) · 32 s |
 | **The Dragon Oven**: marshmallows over a cannulated stomach | `?scene=dragon-oven` | 640×360 (3× at 1080p) · 32 s |
 | **Cloud Bite**: a thirsty giraffe on the savannah | `?scene=giraffe-biting` | 640×360 (3× at 1080p) · 32 s |
@@ -40,13 +40,13 @@ src/engine/   generic: framebuffer, colour/ramps, dithering, shape masks + pen/s
 src/fx/       shared effects: mist bands, light, smoke, drips, rain + ripples
 src/main.ts   router: `/` → src/picker (the catalogue) · `?scene=<id>` → src/player.ts (full-screen)
 src/scenes/   types.ts (scene contract) · registry.ts (lazy-loaded scenes, default id)
-  chard-hollow/  the first diorama (timing.ts, palette, layout, layers, characters, tests, golden.json)
+  mossflower/  the first diorama (timing.ts, palette, layout, layers, characters, tests, golden.json)
   cactus-dance/  the desert fiesta (timing.ts with a 120 bpm beat grid, halftone.ts, characters/, tests)
   standing-room/ the overcrowded disc (figure.ts: a dedicated person rasteriser; rim.ts: the conveyor that feeds the edge)
   starter/       template scene
 tests/        engine tests, contract tests run against every registered scene
 scripts/      snap tool (SCENE=<id> SNAP="…" pnpm snap → snaps/<id>/), layout and player checks, icon/OG generators
-public/       copied to the site root as-is: the favicon set and og-image.png
+public/       copied to the site root as-is: the favicon set, robots.txt and og-image.png
 ```
 
 ## Deployment
@@ -65,7 +65,7 @@ server running, `pnpm og-image` re-screenshots the catalogue into `public/og-ima
 
 ---
 
-# Chard Hollow
+# Mossflower
 
 A 32-second loop: a rainy medieval woodland hamlet under a great oak, peopled
 by cloaked animals going about a quiet afternoon.
@@ -115,8 +115,8 @@ The style, anatomy and mood follow the reference board in `assets/`.
   - One-off events (blinks, raindrop hits on leaves) are hashed to fixed moments in the loop.
   - The traveller is safely indoors when the loop wraps.
   - The contract tests check that frame(t) equals frame(t + LOOP).
-  - `src/scenes/chard-hollow/chard-hollow.test.ts` checks that the change across the wrap is no bigger than an ordinary frame-to-frame step, and compares golden frame hashes. After an intentional art change, refresh them with `pnpm test:update-golden`.
-- **Snapshots without a browser:** `SNAP="12.5;3:200,240,120,80:6" pnpm snap` writes PNGs (full frames, or zoomed crops) to `snaps/chard-hollow/`.
+  - `src/scenes/mossflower/mossflower.test.ts` checks that the change across the wrap is no bigger than an ordinary frame-to-frame step, and compares golden frame hashes. After an intentional art change, refresh them with `pnpm test:update-golden`.
+- **Snapshots without a browser:** `SNAP="12.5;3:200,240,120,80:6" pnpm snap` writes PNGs (full frames, or zoomed crops) to `snaps/mossflower/`.
 
 ---
 

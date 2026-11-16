@@ -3,7 +3,7 @@ import { H, HORIZON, W } from './layout';
 import { P } from './palette';
 import { clock } from './timing';
 
-/** Chard Hollow's three depths of rain. */
+/** Mossflower's three depths of rain. */
 export const RAIN_LAYERS: Record<'far' | 'mid' | 'near', RainLayer> = {
   far: { count: 340, nMin: 34, nMax: 44, len: 4, alpha: 0.28, land: null, seed: 1, shelter: 0.85 },
   mid: { count: 170, nMin: 50, nMax: 62, len: 7, alpha: 0.42, land: [HORIZON + 30, 300], seed: 2, shelter: 0.75 },
