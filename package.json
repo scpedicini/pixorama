@@ -18,7 +18,8 @@
     "shots": "node scripts/layout-shots.ts",
     "player-check": "node scripts/player-check.ts",
     "icons": "node scripts/make-icons.ts",
-    "og-image": "node scripts/make-og-image.ts"
+    "og-image": "node scripts/make-og-image.ts",
+    "font-check": "node scripts/font-swap-check.ts"
   },
   "dependencies": {
     "@fontsource/cutive-mono": "^5.3.0",

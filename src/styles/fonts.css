@@ -1,8 +1,96 @@
 /*
- * Web fonts are self-hosted from Fontsource (imported in main.ts). While they
- * load, text is drawn in a local font resized to match, so the swap changes
- * the letterforms but moves things as little as possible. (The match is on
- * average letter width and line metrics, so a line can still break
+ * Fonts. Linked from index.html, not imported from JS, so the browser finds
+ * these rules while parsing the page (in dev too, where Vite would otherwise
+ * inject them from a script), and index.html preloads the woff2 files each
+ * view needs (see fontPreloads in vite.config.ts).
+ *
+ * No text is ever drawn in one face and then redrawn in another. Each view
+ * holds its text back until its web fonts have loaded (fontsReady in
+ * src/fonts.ts). If one is so slow that the wait gives up, that family is
+ * switched to its fallback below for the rest of the page view (the
+ * .font-fallback-* classes, or .font-system-* if even the local fallback face
+ * isn't ready), so the late font has nothing to replace. It is
+ * cached by then, so the next page has it.
+ *
+ * font-display: block only matters for text that isn't held back: invisible
+ * for a moment rather than drawn in a fallback. (optional looks right on paper,
+ * no swap period, but Firefox and WebKit give up on the font after ~100 ms and
+ * then won't use it for that page even once it has loaded, so first visits
+ * would rarely see it.)
+ *
+ * Web fonts: the Latin (and, for Cutive Mono, Latin Extended) woff2 subsets
+ * from Fontsource, the only subsets these fonts have.
+ */
+:root {
+  --font-fell: 'IM Fell English', 'IM Fell English Fallback', 'IM Fell English Noto Fallback', serif;
+  --font-fell-sc: 'IM Fell English SC', 'IM Fell English SC Fallback', 'IM Fell English SC Noto Fallback', serif;
+  --font-mono: 'Cutive Mono', 'Cutive Mono Fallback', ui-monospace, monospace;
+}
+:root.font-fallback-fell {
+  --font-fell: 'IM Fell English Fallback', 'IM Fell English Noto Fallback', serif;
+}
+:root.font-fallback-fell-sc {
+  --font-fell-sc: 'IM Fell English SC Fallback', 'IM Fell English SC Noto Fallback', serif;
+}
+:root.font-fallback-mono {
+  --font-mono: 'Cutive Mono Fallback', ui-monospace, monospace;
+}
+/* And if even a local fallback face isn't ready in time: the plain system font. */
+:root.font-system-fell {
+  --font-fell: serif;
+}
+:root.font-system-fell-sc {
+  --font-fell-sc: serif;
+}
+:root.font-system-mono {
+  --font-mono: ui-monospace, monospace;
+}
+
+@font-face {
+  font-family: 'IM Fell English';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('@fontsource/im-fell-english/files/im-fell-english-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'IM Fell English';
+  font-style: italic;
+  font-weight: 400;
+  font-display: block;
+  src: url('@fontsource/im-fell-english/files/im-fell-english-latin-400-italic.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'IM Fell English SC';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('@fontsource/im-fell-english-sc/files/im-fell-english-sc-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Cutive Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('@fontsource/cutive-mono/files/cutive-mono-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Cutive Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url('@fontsource/cutive-mono/files/cutive-mono-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/*
+ * Fallbacks: a local font resized to match each web font, used only if a font
+ * doesn't arrive in time (see above), so that page still looks right. (The match
+ * is on average letter width and line metrics, so a line can still break
  * differently, and the SC fallback has ordinary lowercase, not small capitals.)
  *
  * Values from Capsize: createFontStack([web, local]) in @capsizecss/core 4.1

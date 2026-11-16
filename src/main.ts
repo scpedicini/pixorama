@@ -1,38 +1,6 @@
-// Self-hosted web fonts, plus metric-matched fallbacks so the swap doesn't
-// reflow the page. (Preloading them was tried and made first paint later: they
-// took bandwidth from the picker chunk.)
-import '@fontsource/im-fell-english/400.css';
-import '@fontsource/im-fell-english/400-italic.css';
-import '@fontsource/im-fell-english-sc/400.css';
-import '@fontsource/cutive-mono/400.css';
-import './styles/fonts.css';
+// The fonts' stylesheet is linked from index.html (see src/styles/fonts.css).
+import { fontsReady, PICKER_FONTS } from './fonts';
 import './styles/base.css';
-
-/**
- * Firefox doesn't load a local() fallback face by itself while the web font
- * ahead of it in the stack is still downloading (Mozilla bug 1887575); it skips
- * to the plain system font instead, which defeats the size matching. So load
- * them up front. They're local, so this takes milliseconds; the ones a device
- * doesn't have just fail. The faces only exist once the entry stylesheet has
- * loaded (WebKit can run this module before it has), so wait for that first;
- * the picker needs it anyway, and a stylesheet always fires load or error.
- * The font loads themselves get at most `maxMs`, so first paint never hangs on
- * the font system.
- */
-function loadFallbackFonts(maxMs: number): Promise<unknown> {
-  const sheets = [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')]
-    .filter((link) => !link.sheet)
-    .map((link) => new Promise((done) => {
-      link.addEventListener('load', done, { once: true });
-      link.addEventListener('error', done, { once: true });
-    }));
-  return Promise.all(sheets).then(() =>
-    Promise.race([
-      Promise.allSettled([...document.fonts].filter((f) => f.family.endsWith('Fallback')).map((f) => f.load())),
-      new Promise((done) => setTimeout(done, maxMs)),
-    ]),
-  );
-}
 
 /**
  * Router: the root URL shows the scene picker; `?scene=<id>` (or a bare
@@ -66,6 +34,10 @@ window.addEventListener('vite:preloadError', () => {
 
 if (params.has('scene') || params.has('t')) void import('./player').then((m) => m.runPlayer(params));
 else {
-  const picker = import('./picker/picker'); // start the download before the font work
-  void Promise.all([picker, loadFallbackFonts(200)]).then(([m]) => m.runPicker());
+  // The catalogue is all type, so it waits for its fonts rather than showing a
+  // fallback that then swaps. index.html preloads them alongside the picker
+  // chunk, so this is usually little or no extra wait; after 3 s, any still
+  // missing are replaced by their fallbacks for this visit (src/fonts.ts).
+  const picker = import('./picker/picker');
+  void Promise.all([picker, fontsReady(PICKER_FONTS, 3000)]).then(([m]) => m.runPicker());
 }

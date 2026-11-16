@@ -2,6 +2,7 @@ import { Application, Sprite, Texture, TextureSource } from 'pixi.js';
 import { PixelBuffer } from './engine/buffer';
 import { createLoop } from './engine/loop';
 import { pixelArrow } from './pixel-icon';
+import { fontsReady, PLAYER_FONTS } from './fonts';
 import { createControls } from './player-controls';
 import { DEFAULT_SCENE_ID, loadScene, sceneIds } from './scenes/registry';
 import type { SceneDefinition } from './scenes/types';
@@ -23,10 +24,14 @@ import type { SceneDefinition } from './scenes/types';
 export async function runPlayer(params: URLSearchParams): Promise<void> {
   document.body.className = 'player';
   const id = params.get('scene') ?? DEFAULT_SCENE_ID;
+  // The controls wait for their fonts (already preloaded by index.html), so they
+  // appear in their own type; the scene itself doesn't wait.
+  const fonts = fontsReady(PLAYER_FONTS, 3000);
   let def: SceneDefinition;
   try {
     def = await loadScene(id);
   } catch (err) {
+    await fonts; // its text, like the controls', goes up in its own type
     showError(err instanceof Error ? err.message : String(err));
     return;
   }
@@ -125,7 +130,9 @@ export async function runPlayer(params: URLSearchParams): Promise<void> {
   };
   const toggleFullscreen = () =>
     void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
-  const controls = createControls(def.title.split(/\s+[—–-]\s+/, 2)[0], {
+  const title = def.title.split(/\s+[—–-]\s+/, 2)[0];
+  await fonts;
+  const controls = createControls(title, {
     isPaused: () => paused,
     togglePause: () => {
       paused = !paused;
@@ -203,3 +210,4 @@ function showError(message: string): void {
   document.body.appendChild(el);
   console.error(message);
 }
+

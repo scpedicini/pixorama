@@ -37,9 +37,8 @@ export async function runPicker(): Promise<void> {
         <section class="making" aria-labelledby="making-title">
           <h2 id="making-title">How these were made</h2>
           <p>
-            Each one was effectively a zero-shot prompt handled by Claude Opus 5.5.
-            There are no sprite sheets or image files behind them, just TypeScript that
-            Claude wrote to draw every pixel.
+            Each idea was effectively a one-shot prompt entirely handled by an LLM agent.
+            There are no sprite sheets or image files, just TypeScript and PixiJS which drives the animation.
           </p>
         </section>
         <section class="making" aria-labelledby="eval-title">

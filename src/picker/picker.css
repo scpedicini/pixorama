@@ -31,9 +31,9 @@ body.picker {
   --saffron: #c98d27;
   --moss: #56633f;
   --frame: #2b2620;
-  --display: 'IM Fell English', 'IM Fell English Fallback', 'IM Fell English Noto Fallback', serif;
-  --display-sc: 'IM Fell English SC', 'IM Fell English SC Fallback', 'IM Fell English SC Noto Fallback', serif;
-  --type: 'Cutive Mono', 'Cutive Mono Fallback', monospace;
+  --display: var(--font-fell); /* font stacks: src/styles/fonts.css */
+  --display-sc: var(--font-fell-sc);
+  --type: var(--font-mono);
 
   background: var(--paper) var(--dither) repeat;
   background-size: 8px 8px;
