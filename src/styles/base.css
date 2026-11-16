@@ -92,9 +92,8 @@ body.player.is-idle {
 }
 .hud-title {
   margin: 0;
-  font: inherit;
-  font-size: 15px;
-  letter-spacing: 0.04em;
+  /* The catalogue's scene-name face, so the player reads as the same book. */
+  font: 400 26px/1 'IM Fell English SC', 'IM Fell English SC Fallback', 'IM Fell English SC Noto Fallback', serif;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -124,6 +123,12 @@ body.player.is-idle {
   text-decoration: none;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+/* A text label is set like the catalogue's small labels: spaced capitals. */
+.hud-back span {
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 .hud-btn .glyph {
   width: 18px; /* 9-pixel glyphs at 2 CSS px per pixel */
