@@ -151,8 +151,3 @@ body.player.is-idle {
 .hud-play {
   min-width: 64px;
 }
-@media (prefers-reduced-motion: reduce) {
-  .hud {
-    transition: none;
-  }
-}

@@ -6,8 +6,9 @@
   "packageManager": "pnpm@10.34.7",
   "description": "Pixel-art dioramas that play on an endless loop.",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "dev": "vite --host",
+    "build": "tsc --noEmit && pnpm posters && vite build",
+    "posters": "vitest run --config scripts/posters.config.ts --reporter=dot --silent=false",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

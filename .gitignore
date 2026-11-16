@@ -155,3 +155,6 @@ snaps
 shots/
 
 tmp/
+
+# Poster frames rendered by `pnpm posters` at build time
+src/picker/posters/

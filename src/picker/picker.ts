@@ -37,8 +37,9 @@ export async function runPicker(): Promise<void> {
         <section class="making" aria-labelledby="making-title">
           <h2 id="making-title">How these were made</h2>
           <p>
-            Some of these started from a reference image, others from an idea I wanted
-            to see. Each one was effectively a zero-shot prompt handled by Claude Opus 5.5.
+            Each one was effectively a zero-shot prompt handled by Claude Opus 5.5.
+            There are no sprite sheets or image files behind them, just TypeScript that
+            Claude wrote to draw every pixel.
           </p>
         </section>
         <section class="making" aria-labelledby="eval-title">
@@ -77,28 +78,31 @@ export async function runPicker(): Promise<void> {
   wide.addEventListener('change', placeColophon);
   placeColophon();
 
-  // Touch screens can't hover: wake whichever case crosses the middle of the
-  // screen instead, and say so.
+  // Touch screens can't hover: the case being looked at plays instead (see
+  // followGaze), and the hint says so.
   const canHover = window.matchMedia('(hover: hover)').matches;
-  if (!canHover) page.querySelector('.hint')!.textContent = 'Scroll a case to the middle of the screen to wake it; tap to open it full screen.';
+  if (!canHover) page.querySelector('.hint')!.textContent = 'Whichever case you are looking at plays as you scroll. Tap one to watch it full screen.';
 
-  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Fetch every scene's code at once, but put each case up as soon as it and
+  // the ones above it have arrived, rather than waiting for the slowest.
   const ids = catalogueIds();
-  const defs = await Promise.all(ids.map((id) => loadScene(id).catch((err: unknown) => err as Error)));
+  const pending = ids.map((id) => loadScene(id).catch((err: unknown) => err as Error));
 
   const cards: Card[] = [];
   try {
-    defs.forEach((def, i) => {
+    for (const [i, p] of pending.entries()) {
+      const def = await p;
       if (def instanceof Error) {
         const broken = el('div', 'case case--broken');
         broken.textContent = `${ids[i]}: ${def.message}`;
         cases.appendChild(broken);
-        return;
+        continue;
       }
-      const c = card(def, i, reduceMotion);
+      const c = card(def, i, !canHover);
       cases.appendChild(c.node);
       cards.push(c);
-    });
+      c.showPoster(POSTERS[def.id]);
+    }
   } finally {
     page.classList.remove('is-loading'); // even if a card throws, never leave the colophon hidden
   }
@@ -115,23 +119,22 @@ export async function runPicker(): Promise<void> {
   for (const c of cards) ro.observe(c.canvas);
   window.addEventListener('resize', refit); // also fires on zoom, which changes devicePixelRatio
 
-  if (!canHover) {
-    // Watch the art, not the art-plus-tag card, so the case wakes when its picture is mid-screen.
-    const byVitrine = new Map(cards.map((c) => [c.node.querySelector('.vitrine')!, c]));
-    const band = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) byVitrine.get(e.target)?.setActive(e.isIntersecting);
-      },
-      { rootMargin: '-45% 0px -45% 0px' },
-    );
-    for (const v of byVitrine.keys()) band.observe(v);
-  }
-
-  // Build each scene and paint its poster one at a time, after first paint,
-  // so the page appears immediately even if a scene is slow to construct.
-  for (const c of cards) {
-    await new Promise((r) => setTimeout(r, 0));
-    c.wake();
+  // A live scene is expensive to build (a few hundred milliseconds of main
+  // thread each), so cases first show a poster rendered at build time, and the
+  // scenes are built afterwards, one at a time, once the entrance has played.
+  // Building them all straight away froze the page long enough that the
+  // entrance never got to play. A case that's hovered before then builds on
+  // the spot. Without posters (the dev server) the scenes paint their own
+  // first frame, so they start building at once.
+  const posters = cards.some((c) => c.hasPoster);
+  if (posters) await new Promise((r) => setTimeout(r, ENTRANCE_MS));
+  const watched = canHover ? null : followGaze(cards);
+  const order = cards.map((_, i) => i);
+  const near = watched?.() ?? 0; // build outward from the case being looked at
+  order.sort((a, b) => Math.abs(a - near) - Math.abs(b - near));
+  for (const i of order) {
+    await idle();
+    cards[i].build();
   }
 }
 
@@ -200,6 +203,99 @@ function restoreScroll(cards: Card[]): void {
 }
 
 /**
+ * On a touch screen, play the one case the reader is looking at, and keep
+ * playing it as they scroll. On every scroll frame each case's picture (not
+ * its tag) is scored by how much of it is on screen, weighted toward a line a
+ * little above the middle of the window, where eyes tend to rest on a
+ * scrolling page. So at the top of the page the first case plays even though
+ * it sits low, and a picture that is fully in view beats one half off the
+ * edge. Near the bottom of the page the line slides down, since the last case
+ * may never scroll up as far as the middle. A challenger has to win clearly
+ * before it takes over, so two near-equal cases don't flicker back and forth.
+ *
+ * "On screen" means the visual viewport (what's actually visible when pinch-
+ * zoomed, or under the iOS toolbars), not the layout viewport.
+ */
+const GAZE_LINE = 0.42; // fraction of the visible height, from the top
+const GAZE_LINE_AT_END = 0.8; // where it has slid to by the bottom of the page
+const GAZE_FALLOFF = 0.6; // how much a picture's score drops at a full window-height from the line
+const GAZE_SWITCH = 1.15; // a challenger must outscore the playing case by this factor
+function followGaze(cards: Card[]): () => number {
+  const vitrines = cards.map((c) => c.node.querySelector<HTMLElement>('.vitrine')!);
+  const vv = window.visualViewport;
+  let current = -1;
+  let queued = 0;
+
+  const pick = () => {
+    queued = 0;
+    // The visible band, in the same coordinates as getBoundingClientRect.
+    const y0 = vv?.offsetTop ?? 0;
+    const vh = vv?.height ?? window.innerHeight;
+    const x0 = vv?.offsetLeft ?? 0;
+    const x1 = x0 + (vv?.width ?? window.innerWidth);
+    const doc = document.documentElement;
+    const left = doc.scrollHeight - (window.scrollY + y0 + vh); // page still below the visible band
+    const end = 1 - Math.min(1, Math.max(0, left / (vh * 0.5)));
+    const line = y0 + vh * (GAZE_LINE + (GAZE_LINE_AT_END - GAZE_LINE) * end);
+
+    const scores = vitrines.map((v) => {
+      const r = v.getBoundingClientRect();
+      const top = Math.max(r.top, y0);
+      const bottom = Math.min(r.bottom, y0 + vh);
+      if (bottom <= top || r.right <= x0 || r.left >= x1) return 0;
+      const off = Math.abs((top + bottom) / 2 - line) / vh;
+      return (bottom - top) * (1 - GAZE_FALLOFF * Math.min(1, off));
+    });
+    let best = -1;
+    scores.forEach((s, i) => {
+      if (s > 0 && (best < 0 || s > scores[best])) best = i;
+    });
+    if (current >= 0 && best >= 0 && scores[best] < scores[current] * GAZE_SWITCH) best = current;
+    if (best === current) return;
+    if (current >= 0) cards[current].setActive(false);
+    current = best;
+    if (current >= 0) cards[current].setActive(true);
+  };
+
+  const queue = () => {
+    if (!queued) queued = requestAnimationFrame(pick);
+  };
+  window.addEventListener('scroll', queue, { passive: true });
+  window.addEventListener('resize', queue);
+  vv?.addEventListener('scroll', queue); // pinch-zoom panning moves only the visual viewport
+  vv?.addEventListener('resize', queue);
+  new ResizeObserver(queue).observe(document.documentElement); // fonts and images reflowing the page
+  pick();
+  return () => current;
+}
+
+/** The first case's entrance (its delay plus the rise in picker.css). */
+const ENTRANCE_MS = 1100;
+
+/** Wait for a quiet moment (Safari has no requestIdleCallback). */
+function idle(): Promise<void> {
+  return new Promise((r) => {
+    if ('requestIdleCallback' in window) requestIdleCallback(() => r(), { timeout: 600 });
+    else setTimeout(r, 120);
+  });
+}
+
+/**
+ * Poster frames rendered at build time (scripts/posters.build.ts writes them
+ * into ./posters before `vite build`), keyed by scene id. The dev server skips
+ * them, since they'd be stale the moment a scene changed; there each scene is
+ * built straight away to paint its own first frame.
+ */
+const POSTERS: Record<string, string | undefined> = import.meta.env.PROD
+  ? Object.fromEntries(
+      Object.entries(import.meta.glob<string>('./posters/*.png', { eager: true, query: '?url', import: 'default' })).map(([path, url]) => [
+        path.slice('./posters/'.length, -'.png'.length),
+        url,
+      ]),
+    )
+  : {};
+
+/**
  * Keep the sidebar sticky without ever hiding its bottom: if it is taller than
  * the window, pin it by its bottom edge (a negative top) so the page scrolls it
  * fully into view first. (On narrow screens the sidebar is display: contents
@@ -218,12 +314,20 @@ function pinMasthead(mast: HTMLElement): void {
 type Card = {
   node: HTMLElement;
   canvas: HTMLCanvasElement;
-  wake: () => void;
+  hasPoster: boolean;
+  /** Show a pre-rendered poster until the scene is built. */
+  showPoster: (url: string | undefined) => void;
+  /** Build the live scene if it isn't yet. False if it failed. */
+  build: () => boolean;
   fit: () => void;
   setActive: (on: boolean) => void;
 };
 
-function card(def: SceneDefinition, index: number, reduceMotion: boolean): Card {
+/**
+ * One case. With `gaze` (touch screens) only setActive wakes it, so exactly one
+ * plays; otherwise hover and keyboard focus do.
+ */
+function card(def: SceneDefinition, index: number, gaze: boolean): Card {
   const [title, subtitle] = def.title.split(/\s+[—–-]\s+/, 2);
   const loop = createLoop(def.loopSeconds);
 
@@ -267,8 +371,10 @@ function card(def: SceneDefinition, index: number, reduceMotion: boolean): Card 
   let t = def.posterTime ?? def.loopSeconds / 2;
   let raf = 0;
   let last = 0;
-  let active = false; // held awake by being mid-screen on a touch device
+  let active = false; // held awake by being the case looked at on a touch device
   let hovered = false; // held awake by a mouse or pen over it
+  let broken = false;
+  let hasPoster = false;
 
   const paint = () => {
     if (!scene) return;
@@ -283,7 +389,7 @@ function card(def: SceneDefinition, index: number, reduceMotion: boolean): Card 
     raf = requestAnimationFrame(tick);
   };
   const start = () => {
-    if (reduceMotion || raf || !scene) return;
+    if (raf || !build()) return;
     a.classList.add('is-awake');
     last = performance.now();
     raf = requestAnimationFrame(tick);
@@ -293,24 +399,26 @@ function card(def: SceneDefinition, index: number, reduceMotion: boolean): Card 
     cancelAnimationFrame(raf);
     raf = 0;
   };
-  // Stay awake while anything still holds the card: hover, keyboard focus, or the touch band.
+  // Stay awake while anything still holds the card: hover, keyboard focus, or the reader's gaze (touch).
   const sleep = () => {
-    if (!active && !hovered && !a.matches(':focus')) stop();
+    if (!active && !hovered && !(!gaze && a.matches(':focus'))) stop();
   };
-  // Touch pointers enter and leave on every tap and scroll; on touch screens the
-  // mid-screen band (setActive) decides instead.
-  a.addEventListener('pointerenter', (e) => {
-    if (e.pointerType === 'touch') return;
-    hovered = true;
-    start();
-  });
-  a.addEventListener('pointerleave', (e) => {
-    if (e.pointerType === 'touch') return;
-    hovered = false;
-    sleep();
-  });
-  a.addEventListener('focus', start);
-  a.addEventListener('blur', sleep);
+  // On touch screens the gaze picker (setActive) alone decides, so a case left
+  // focused by a tap (and come back to) can't play alongside the watched one.
+  if (!gaze) {
+    a.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'touch') return; // a touch on a hover screen is a tap, not a hover
+      hovered = true;
+      start();
+    });
+    a.addEventListener('pointerleave', (e) => {
+      if (e.pointerType === 'touch') return;
+      hovered = false;
+      sleep();
+    });
+    a.addEventListener('focus', start);
+    a.addEventListener('blur', sleep);
+  }
   const setActive = (on: boolean) => {
     active = on;
     if (on) start();
@@ -326,18 +434,50 @@ function card(def: SceneDefinition, index: number, reduceMotion: boolean): Card 
     canvas.classList.toggle('is-smooth', !(whole || dev >= 3));
   };
 
-  const wake = () => {
+  const build = (): boolean => {
+    if (scene) return true;
+    if (broken) return false;
     try {
       scene = def.create();
       paint();
       a.classList.add('is-ready');
-      if (active || a.matches(':hover, :focus')) start();
+      return true;
     } catch (err) {
+      broken = true;
       a.classList.add('case--broken');
       console.error(`Scene "${def.id}" failed to build`, err);
+      return false;
     }
   };
-  return { node: a, canvas, wake, fit, setActive };
+
+  const showPoster = (url: string | undefined) => {
+    if (!url) return; // the build loop paints it instead
+    hasPoster = true;
+    const img = new Image();
+    img.fetchPriority = index === 0 ? 'high' : 'low'; // the first is what's on screen
+    img.src = url;
+    img
+      .decode()
+      .then(() => {
+        if (scene) return; // already live
+        ctx.drawImage(img, 0, 0);
+        bar.style.transform = `scaleX(${t / def.loopSeconds})`;
+        a.classList.add('is-ready');
+      })
+      .catch(() => build());
+  };
+
+  return {
+    node: a,
+    canvas,
+    get hasPoster() {
+      return hasPoster;
+    },
+    showPoster,
+    build,
+    fit,
+    setActive,
+  };
 }
 
 /**
