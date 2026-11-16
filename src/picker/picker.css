@@ -428,17 +428,13 @@ body.picker {
   line-height: 1;
   margin: 0;
 }
-.tag .sub {
+.tag .desc {
   font-family: var(--display);
   font-style: italic;
   font-size: 1.05rem;
+  line-height: 1.35;
   color: var(--ink-soft);
-  margin: 0.25rem 0 0.8rem;
-}
-.tag .desc {
-  margin: -0.3rem 0 0.8rem;
-  font-size: 0.8rem;
-  line-height: 1.45;
+  margin: 0.45rem 0 0.8rem;
   text-wrap: pretty;
 }
 .tag dl {
@@ -519,7 +515,7 @@ body.picker {
     grid-template-rows: 1fr auto;
     column-gap: 1.4rem;
   }
-  .tag .sub {
+  .tag .desc {
     margin-bottom: 0.6rem;
   }
   .tag dl {
@@ -547,7 +543,7 @@ body.picker {
     padding: 1.4rem 1.3rem 1.2rem 1.6rem;
     transform: rotate(-0.8deg) translate(-0.9rem, 0);
   }
-  .tag .sub {
+  .tag .desc {
     margin-bottom: 0.9rem;
   }
   /* Label above value here, so values may wrap and keep their full size. */

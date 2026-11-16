@@ -8,11 +8,11 @@ import { type SceneDefinition, validateDefinition } from './types';
  * SceneDefinition, then add one line here. See docs/adding-a-scene.md.
  */
 export const SCENES: Record<string, () => Promise<{ default: SceneDefinition }>> = {
-  mossflower: () => import('./mossflower'),
-  'cactus-dance': () => import('./cactus-dance'),
-  'dragon-oven': () => import('./dragon-oven'),
   'giraffe-biting': () => import('./giraffe-biting'),
+  'dragon-oven': () => import('./dragon-oven'),
+  mossflower: () => import('./mossflower'),
   'standing-room': () => import('./standing-room'),
+  'cactus-dance': () => import('./cactus-dance'),
   starter: () => import('./starter'),
 };
 

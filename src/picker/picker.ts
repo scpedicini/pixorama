@@ -245,13 +245,11 @@ function card(def: SceneDefinition, index: number, reduceMotion: boolean): Card 
       <div class="tag-head">
         <span class="no">No. ${String(index + 1).padStart(3, '0')}</span>
         <h2>${escapeHtml(title)}</h2>
-        ${subtitle ? `<p class="sub">${escapeHtml(subtitle)}</p>` : ''}
         ${def.description ? `<p class="desc">${escapeHtml(def.description)}</p>` : ''}
       </div>
       <div class="tag-body">
         <dl>
-          <div><dt>Dimensions</dt><dd>${def.width} × ${def.height} px</dd></div>
-          <div><dt>Loop</dt><dd>${def.loopSeconds} s</dd></div>
+          <div><dt>Stats</dt><dd>${def.width} × ${def.height} px · ${def.loopSeconds} s</dd></div>
         </dl>
         ${def.notes ? notesHtml(def.notes) : ''}
       </div>
