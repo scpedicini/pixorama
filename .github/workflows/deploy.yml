@@ -1,0 +1,282 @@
+# Build & deploy pixel-dioramas.specr.net (served statically by Caddy from $DEPLOY_BASE/current).
+#
+# Follows a static-site deploy pattern:
+#   - SINGLE job, no upload-artifact: Actions artifact storage is a 500 MB ACCOUNT-WIDE quota
+#     (GitHub's limit), so dist/ stays on the runner and is scp'd directly.
+#   - Raw ssh/scp via ssh-agent with a pinned host key (SSH_KNOWN_HOSTS); no third-party actions.
+#   - Atomic release: extract into a unique per-run dir, check it, then swap `current` with a
+#     temp symlink + rename (rename(2) is atomic; `ln -sfn` unlinks then relinks).
+#   - Deploys only from `prod`, including manual dispatches (the job-level `if`).
+#   - Actions are pinned to full commit SHAs (tags are mutable, and this job holds the SSH key).
+#     To update: gh api repos/<owner>/<action>/commits/<tag> -q .sha, and keep the # vX.Y.Z note.
+#   - Every network step is time-bounded so a stalled connection can't hold the deploy queue.
+#
+# Required repo secrets (Settings -> Secrets and variables -> Actions). All are secrets, not
+# variables, so they're masked in logs:
+#   SSH_HOST, SSH_USERNAME, SSH_KEY, SSH_KNOWN_HOSTS, DEPLOY_BASE
+#   DEPLOY_BASE must match Caddy's `root` for pixel-dioramas.specr.net is
+#   $DEPLOY_BASE/current (web server config), and a mismatch passes `caddy validate` but
+#   404s everything.
+
+name: Build & Deploy
+
+on:
+  push:
+    branches: [prod]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Production is one shared resource: one deploy at a time, whatever triggered it. A newer run
+# QUEUES behind an in-flight deploy instead of cancelling it mid-swap.
+concurrency:
+  group: deploy-pixorama-production
+  cancel-in-progress: false
+
+env:
+  EXPECTED_DEPLOY_BASE: $DEPLOY_BASE
+  SITE_URL: https://pixel-dioramas.specr.net
+  # Fail fast on a dead connection instead of hanging: connect within 15 s, and give up if the
+  # server stops answering keepalives for a minute.
+  SSH_OPTS: -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4
+
+jobs:
+  build-and-deploy:
+    if: github.ref == 'refs/heads/prod'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Type-check and unit tests
+        run: |
+          set -euo pipefail
+          pnpm typecheck
+          pnpm test
+
+      - name: Build
+        run: pnpm build
+
+      - name: Check the build
+        run: |
+          set -euo pipefail
+          for f in index.html favicon.svg favicon.ico favicon-192x192.png apple-touch-icon.png og-image.png; do
+            test -f "dist/$f" || { echo "::error::dist/$f is missing"; exit 1; }
+          done
+          # Every asset index.html references must be in the bundle.
+          grep -oE '/assets/[^"]+' dist/index.html | sort -u | while IFS= read -r a; do
+            test -f "dist$a" || { echo "::error::index.html references missing $a"; exit 1; }
+          done
+          # Fonts are self-hosted (Fontsource); nothing should reach out to Google Fonts.
+          if grep -rqE 'fonts\.(googleapis|gstatic)\.com' dist; then
+            echo "::error::the build references Google Fonts"; exit 1
+          fi
+
+      # A per-run marker in the HTML, so the smoke test can tell this release's page from any other
+      # (the entry bundle's hash alone doesn't change when only metadata or public/ files do).
+      - name: Stamp the release
+        run: |
+          set -euo pipefail
+          marker="${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}"
+          sed -i "s|<head>|<head>\n    <meta name=\"release\" content=\"$marker\" />|" dist/index.html
+          grep -qF "<meta name=\"release\" content=\"$marker\" />" dist/index.html
+
+      - name: Bundle site
+        run: tar -C dist -czf site.tgz --exclude='*.map' --exclude='.DS_Store' .
+
+      - name: Validate deploy config
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          DEPLOY_BASE: ${{ secrets.DEPLOY_BASE }}
+        run: |
+          set -euo pipefail
+          for v in SSH_HOST SSH_USERNAME SSH_KEY SSH_KNOWN_HOSTS DEPLOY_BASE; do
+            if [ -z "${!v:-}" ]; then echo "::error::required repo secret $v is empty"; exit 1; fi
+          done
+          if [ "$DEPLOY_BASE" != "$EXPECTED_DEPLOY_BASE" ]; then
+            echo "::error::DEPLOY_BASE must be $EXPECTED_DEPLOY_BASE (Caddy's root is that + /current)"
+            exit 1
+          fi
+
+      - name: Trust server host key
+        env:
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          # Pass the (multi-line) secret via env + printf rather than interpolating it into the script.
+          printf '%s\n' "$SSH_KNOWN_HOSTS" >> ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Copy bundle to server
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+        run: |
+          set -euo pipefail
+          eval "$(ssh-agent -s)"
+          trap 'ssh-agent -k >/dev/null 2>&1 || true' EXIT
+          ssh-add - <<< "$SSH_KEY"
+          # StrictHostKeyChecking=yes enforces the pinned key; BatchMode=yes fails fast instead of
+          # waiting on a prompt. The archive is named per run+attempt so queued runs never collide.
+          # shellcheck disable=SC2086 # SSH_OPTS is a list of options
+          scp -q $SSH_OPTS site.tgz \
+            "$SSH_USERNAME@$SSH_HOST:/tmp/pixorama-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}.tgz"
+
+      - name: Activate release (atomic)
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+          DEPLOY_BASE: ${{ secrets.DEPLOY_BASE }}
+        run: |
+          set -euo pipefail
+          eval "$(ssh-agent -s)"
+          trap 'ssh-agent -k >/dev/null 2>&1 || true' EXIT
+          ssh-add - <<< "$SSH_KEY"
+
+          # SC2086: SSH_OPTS is a list of options. SC2029: BASE/SHA/RID/RATT are meant to expand here.
+          # shellcheck disable=SC2086,SC2029
+          ssh $SSH_OPTS "$SSH_USERNAME@$SSH_HOST" \
+            "BASE='$DEPLOY_BASE' SHA='${{ github.sha }}' RID='${{ github.run_id }}' RATT='${{ github.run_attempt }}' bash -s" <<'EOF'
+            set -euo pipefail
+            : "${BASE:?DEPLOY_BASE is empty}"
+            mkdir -p "$BASE"
+
+            # One activation at a time on the server, even if a cancelled runner's script is still
+            # running there (Actions concurrency only covers runs it knows are alive). A manual
+            # rollback should take the same lock: flock "$BASE/.deploy.lock" ln -sfn ...
+            exec 9>"$BASE/.deploy.lock"
+            flock -w 300 9 || { echo "::error::another deploy holds $BASE/.deploy.lock"; exit 1; }
+
+            ARCHIVE="/tmp/pixorama-${SHA}-${RID}-${RATT}.tgz"
+            REL="$BASE/releases/${SHA}-${RID}-${RATT}"
+            TMP_LINK="$BASE/.current.${RID}.${RATT}.tmp"
+            ACTIVATED=0
+            # However this script exits: drop the uploaded archive and any temp link, and if the
+            # swap never happened, the half-made release too (never the one `current` points at).
+            cleanup() {
+              rm -f "$ARCHIVE" "$TMP_LINK"
+              if [ "$ACTIVATED" != 1 ] && [ -d "$REL" ] && [ "$(readlink -f "$BASE/current" 2>/dev/null)" != "$(readlink -f "$REL")" ]; then
+                rm -rf "$REL"
+              fi
+            }
+            trap cleanup EXIT
+
+            mkdir -p "$BASE/releases"
+
+            # `current` must be a symlink (or absent) for the atomic rename swap to work.
+            if [ -e "$BASE/current" ] && [ ! -L "$BASE/current" ]; then
+              echo "::error::$BASE/current exists but is not a symlink; convert it to the releases/current layout first"
+              exit 1
+            fi
+
+            # Unique per run+attempt, so a rerun of the deployed SHA never deletes the live directory.
+            rm -rf "$REL"
+            mkdir -p "$REL"
+            tar -xzf "$ARCHIVE" -C "$REL"
+            # tar restores the archive's mtime; touch so `ls -1dt` pruning keeps the newest releases.
+            touch "$REL"
+
+            # Check BEFORE the swap so `current` never points at a broken release.
+            test -f "$REL/index.html" || { echo "::error::release is missing index.html"; exit 1; }
+            compgen -G "$REL/assets/index-*.js" >/dev/null || { echo "::error::release has no entry bundle"; exit 1; }
+
+            # Whatever was live before this deploy (empty on the first one), kept as the rollback target.
+            PREV="$(readlink -f "$BASE/current" 2>/dev/null || true)"
+
+            # Atomic swap: per-run temp symlink, then rename() it over `current`.
+            ln -sfn "$REL" "$TMP_LINK"
+            mv -T "$TMP_LINK" "$BASE/current"
+            ACTIVATED=1
+
+            # Keep the newest 5 releases as rollback points (re-point `current` at one by hand),
+            # plus always the new one and the one that was live before it, even if that was an older
+            # release someone rolled back to. Caddy only serves through `current`, so old releases
+            # are NOT reachable by URL.
+            LIVE="$(readlink -f "$BASE/current")"
+            ls -1dt "$BASE"/releases/* 2>/dev/null | tail -n +6 | while IFS= read -r d; do
+              d="$(readlink -f "$d")"
+              [ "$d" = "$LIVE" ] || [ "$d" = "$PREV" ] || rm -rf "$d"
+            done
+            echo "Activated $REL"
+          EOF
+
+      # The live page must be the HTML this run stamped, and every file in the release must load
+      # from the origin, complete, with its tier's Cache-Control; otherwise the deploy fails. Each
+      # request carries a per-run cache-buster so Cloudflare can't answer from its cache. (Until the
+      # site's Caddy block is live this step fails; the release is still activated.)
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          nonce="${{ github.run_id }}-${{ github.run_attempt }}"
+          marker="${{ github.sha }}-$nonce"
+          fail=0
+          err() { echo "::error::$*"; fail=1; }
+
+          # probe PATH: fetch the whole body (so a truncated transfer fails), print
+          # "<status> <cache-control>" from the final response, or "000 -" if curl itself failed.
+          probe() {
+            local headers out
+            headers="$(mktemp)"
+            if out="$(curl --silent --show-error --connect-timeout 10 --max-time 60 \
+                --retry 5 --retry-all-errors --retry-delay 3 --retry-max-time 120 \
+                -o /dev/null -D "$headers" -w '%{http_code}' "$SITE_URL$1?cb=$nonce")"; then
+              printf '%s %s\n' "$out" "$(tr -d '\r' < "$headers" | grep -i '^cache-control:' | tail -1 | cut -d' ' -f2-)"
+            else
+              echo "000 -"
+            fi
+            rm -f "$headers"
+          }
+
+          # The page: this run's marker, never stored.
+          body="$(curl --fail --show-error --silent --connect-timeout 10 --max-time 30 \
+            --retry 5 --retry-all-errors --retry-delay 3 --retry-max-time 120 "$SITE_URL/?cb=$nonce")" || body=""
+          if grep -qF "<meta name=\"release\" content=\"$marker\" />" <<< "$body"; then echo "ok   / is this release"; else
+            err "$SITE_URL/ is not this release (no marker $marker)"; fi
+          read -r code cc < <(probe /)
+          if [ "$code" = 200 ] && [[ "$cc" == no-store* ]]; then echo "ok   / no-store"; else
+            err "/ returned $code with Cache-Control '$cc', expected 200 no-store"; fi
+          # If the page itself can't be reached, the per-file checks would only retry for minutes each.
+          if [ "$code" = 000 ]; then echo "::error::$SITE_URL is unreachable; skipping the rest"; exit 1; fi
+
+          # Every hashed file in the release (entry, lazy player/scene chunks, CSS, fonts): immutable.
+          for f in dist/assets/*; do
+            path="/assets/${f##*/}"
+            read -r code cc < <(probe "$path")
+            if [ "$code" = 200 ] && [[ "$cc" == *immutable* ]]; then echo "ok   $path"; else
+              err "$path returned $code with Cache-Control '$cc', expected 200 immutable"; fi
+          done
+
+          # Stable-named files: a day, revalidated, and never immutable.
+          for f in dist/*; do
+            [ -f "$f" ] && [ "${f##*/}" != index.html ] || continue
+            path="/${f##*/}"
+            read -r code cc < <(probe "$path")
+            if [ "$code" = 200 ] && [[ "$cc" == *max-age=86400* ]] && [[ "$cc" != *immutable* ]]; then echo "ok   $path"; else
+              err "$path returned $code with Cache-Control '$cc', expected 200 max-age=86400 (not immutable)"; fi
+          done
+
+          # Unknown paths are real 404s that aren't cached.
+          read -r code cc < <(probe "/no-such-page-$nonce")
+          if [ "$code" = 404 ] && [[ "$cc" == no-store* ]]; then echo "ok   missing page is a no-store 404"; else
+            err "missing page returned $code with Cache-Control '$cc', expected 404 no-store"; fi
+          exit "$fail"
+
+      - name: Deployed
+        run: echo "Deployed ${{ github.sha }} to $SITE_URL"

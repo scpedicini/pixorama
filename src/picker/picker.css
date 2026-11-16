@@ -31,9 +31,9 @@ body.picker {
   --saffron: #c98d27;
   --moss: #56633f;
   --frame: #2b2620;
-  --display: 'IM Fell English', 'Iowan Old Style', 'Palatino Linotype', Palatino, serif;
-  --display-sc: 'IM Fell English SC', 'IM Fell English', 'Iowan Old Style', Palatino, serif;
-  --type: 'Cutive Mono', 'Courier Prime', 'Courier New', monospace;
+  --display: 'IM Fell English', 'IM Fell English Fallback', 'IM Fell English Noto Fallback', serif;
+  --display-sc: 'IM Fell English SC', 'IM Fell English SC Fallback', 'IM Fell English SC Noto Fallback', serif;
+  --type: 'Cutive Mono', 'Cutive Mono Fallback', monospace;
 
   background: var(--paper) var(--dither) repeat;
   background-size: 8px 8px;
@@ -64,6 +64,11 @@ body.picker {
 }
 .colophon {
   grid-area: colophon;
+}
+/* On narrow screens the colophon follows the cases, which arrive a moment after
+   first paint; keep it invisible until then so it isn't seen being pushed down. */
+.catalogue.is-loading > .colophon {
+  visibility: hidden;
 }
 
 @media (min-width: 62.5em) {

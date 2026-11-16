@@ -15,9 +15,14 @@
     "snap": "vitest run --config scripts/snap.config.ts --reporter=dot --silent=false",
     "test:update-golden": "UPDATE_GOLDEN=1 vitest run src/scenes/chard-hollow",
     "shots": "node scripts/layout-shots.ts",
-    "player-check": "node scripts/player-check.ts"
+    "player-check": "node scripts/player-check.ts",
+    "icons": "node scripts/make-icons.ts",
+    "og-image": "node scripts/make-og-image.ts"
   },
   "dependencies": {
+    "@fontsource/cutive-mono": "^5.3.0",
+    "@fontsource/im-fell-english": "^5.3.0",
+    "@fontsource/im-fell-english-sc": "^5.3.0",
     "pixi.js": "^8.22.0"
   },
   "devDependencies": {

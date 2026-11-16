@@ -1,6 +1,7 @@
 import { Application, Sprite, Texture, TextureSource } from 'pixi.js';
 import { PixelBuffer } from './engine/buffer';
 import { createLoop } from './engine/loop';
+import { pixelArrow } from './pixel-icon';
 import { createControls } from './player-controls';
 import { DEFAULT_SCENE_ID, loadScene, sceneIds } from './scenes/registry';
 import type { SceneDefinition } from './scenes/types';
@@ -197,7 +198,7 @@ function showError(message: string): void {
   msg.textContent = message;
   const back = document.createElement('a');
   back.href = location.pathname;
-  back.textContent = '← back to the catalogue';
+  back.innerHTML = `${pixelArrow('left')} back to the catalogue`;
   el.append(msg, back);
   document.body.appendChild(el);
   console.error(message);

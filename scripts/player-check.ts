@@ -61,11 +61,6 @@ for (const engine of engines) {
     const errors: string[] = [];
     try {
     page.on('pageerror', (e) => errors.push(String(e)));
-    await page.route(/fonts\.(googleapis|gstatic)\.com/, async (r) => {
-      try {
-        await r.fulfill({ response: await r.fetch() });
-      } catch {} // context closed mid-request
-    });
 
     // ── Catalogue ──
     await page.goto(BASE, { waitUntil: 'load' });

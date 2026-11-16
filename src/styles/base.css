@@ -17,12 +17,32 @@ body.player canvas {
   display: block;
 }
 .player-error {
-  font: 15px/1.6 'Cutive Mono', ui-monospace, monospace;
+  font: 15px/1.6 'Cutive Mono', 'Cutive Mono Fallback', ui-monospace, monospace;
   color: #e9dfc4;
   padding: 3rem;
 }
 .player-error a {
   color: #e9ad3c;
+}
+
+/* Inline pixel arrows (pixelArrow): 9×7 glyphs at 1 CSS px per pixel, sitting on the baseline
+   so the shaft lines up with the middle of the lowercase letters. */
+.arrow {
+  display: inline-block;
+  width: 9px;
+  height: 7px;
+}
+.arrow .px-c {
+  fill: currentColor;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* ── Player controls: back to the catalogue, pause, step, full screen ── */
@@ -45,7 +65,7 @@ body.player.is-idle {
   flex-direction: column;
   justify-content: space-between;
   padding: max(12px, env(safe-area-inset-top)) var(--gap) max(14px, env(safe-area-inset-bottom));
-  font: 15px/1.2 'Cutive Mono', ui-monospace, monospace;
+  font: 15px/1.2 'Cutive Mono', 'Cutive Mono Fallback', ui-monospace, monospace;
   color: var(--hud-ink);
   opacity: 0;
   transition: opacity 0.25s ease;

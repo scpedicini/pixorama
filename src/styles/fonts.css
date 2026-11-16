@@ -1,0 +1,85 @@
+/*
+ * Web fonts are self-hosted from Fontsource (imported in main.ts). While they
+ * load, text is drawn in a local font resized to match, so the swap changes
+ * the letterforms but moves things as little as possible. (The match is on
+ * average letter width and line metrics, so a line can still break
+ * differently, and the SC fallback has ordinary lowercase, not small capitals.)
+ *
+ * Values from Capsize: createFontStack([web, local]) in @capsizecss/core 4.1
+ * with @capsizecss/metrics 4.4 (e.g. iMFellEnglish/italic + timesNewRoman/italic).
+ * ascent/descent/line-gap overrides depend only on the web font and
+ * size-adjust, so one face can list several local fonts that have the same
+ * letter widths: Liberation Serif and Tinos are width-compatible with Times New
+ * Roman, and every monospace font listed is 0.6em per character like Courier New (Noto Sans Mono
+ * to within 0.02%).
+ * Fonts with different widths (Noto Serif, Android's serif) get their own face.
+ */
+
+/* Times New Roman (macOS, Windows, iOS) and its width-compatible clones (Linux, ChromeOS). */
+@font-face {
+  font-family: 'IM Fell English Fallback';
+  src: local('Times New Roman'), local('TimesNewRomanPSMT'), local('Liberation Serif'), local('LiberationSerif'),
+    local('Tinos'), local('Tinos-Regular');
+  ascent-override: 88.7147%;
+  descent-override: 35.6007%;
+  line-gap-override: 0%;
+  size-adjust: 102.0433%;
+}
+@font-face {
+  font-family: 'IM Fell English Fallback';
+  font-style: italic;
+  src: local('Times New Roman Italic'), local('TimesNewRomanPS-ItalicMT'), local('Liberation Serif Italic'),
+    local('LiberationSerif-Italic'), local('Tinos Italic'), local('Tinos-Italic');
+  ascent-override: 102.2714%;
+  descent-override: 41.041%;
+  line-gap-override: 0%;
+  size-adjust: 88.5167%;
+}
+@font-face {
+  font-family: 'IM Fell English SC Fallback';
+  src: local('Times New Roman'), local('TimesNewRomanPSMT'), local('Liberation Serif'), local('LiberationSerif'),
+    local('Tinos'), local('Tinos-Regular');
+  ascent-override: 83.8739%;
+  descent-override: 33.6581%;
+  line-gap-override: 0%;
+  size-adjust: 107.9327%;
+}
+
+/* Noto Serif (Android and many Linux desktops), used only when none of the above exist. */
+@font-face {
+  font-family: 'IM Fell English Noto Fallback';
+  src: local('Noto Serif'), local('Noto Serif Regular'), local('NotoSerif-Regular');
+  ascent-override: 105.0382%;
+  descent-override: 42.1512%;
+  line-gap-override: 0%;
+  size-adjust: 86.1852%;
+}
+@font-face {
+  font-family: 'IM Fell English Noto Fallback';
+  font-style: italic;
+  src: local('Noto Serif Italic'), local('NotoSerif-Italic');
+  ascent-override: 117.5035%;
+  descent-override: 47.1535%;
+  line-gap-override: 0%;
+  size-adjust: 77.0422%;
+}
+@font-face {
+  font-family: 'IM Fell English SC Noto Fallback';
+  src: local('Noto Serif'), local('Noto Serif Regular'), local('NotoSerif-Regular');
+  ascent-override: 99.3067%;
+  descent-override: 39.8512%;
+  line-gap-override: 0%;
+  size-adjust: 91.1594%;
+}
+
+/* Courier New (macOS, Windows, iOS) and other 0.6em monospace fonts (Linux, ChromeOS, Android). */
+@font-face {
+  font-family: 'Cutive Mono Fallback';
+  src: local('Courier New'), local('CourierNewPSMT'), local('Liberation Mono'), local('LiberationMono'), local('Cousine'),
+    local('Cousine-Regular'), local('Droid Sans Mono'), local('DroidSansMono'), local('Noto Sans Mono'),
+    local('NotoSansMono-Regular');
+  ascent-override: 82.1263%;
+  descent-override: 27.0044%;
+  line-gap-override: 0%;
+  size-adjust: 100.895%;
+}

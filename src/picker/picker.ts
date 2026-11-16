@@ -1,7 +1,7 @@
 import { PixelBuffer } from '../engine/buffer';
 import { hex } from '../engine/color';
 import { createLoop } from '../engine/loop';
-import { pixelIcon } from '../pixel-icon';
+import { pixelArrow, pixelIcon } from '../pixel-icon';
 import { catalogueIds, loadScene } from '../scenes/registry';
 import type { SceneDefinition, SceneInstance } from '../scenes/types';
 import './picker.css';
@@ -17,7 +17,7 @@ export async function runPicker(): Promise<void> {
   document.title = 'Pixel Dioramas — a catalogue of small weathers';
   document.body.style.setProperty('--dither', `url(${ditherTile()})`);
 
-  const page = el('div', 'catalogue');
+  const page = el('div', 'catalogue is-loading');
   page.innerHTML = `
     <div class="sidebar">
       <header class="masthead">
@@ -28,7 +28,7 @@ export async function runPicker(): Promise<void> {
         </p>
         <dl class="keys" aria-label="Keys inside a scene">
           <dt>Space</dt><dd>pause</dd>
-          <dt>← →</dt><dd>step a frame</dd>
+          <dt><span class="sr-only">Left and right arrows</span>${pixelArrow('left')} ${pixelArrow('right')}</dt><dd>step a frame</dd>
           <dt>F</dt><dd>full screen</dd>
           <dt>Esc</dt><dd>return here</dd>
         </dl>
@@ -87,17 +87,21 @@ export async function runPicker(): Promise<void> {
   const defs = await Promise.all(ids.map((id) => loadScene(id).catch((err: unknown) => err as Error)));
 
   const cards: Card[] = [];
-  defs.forEach((def, i) => {
-    if (def instanceof Error) {
-      const broken = el('div', 'case case--broken');
-      broken.textContent = `${ids[i]}: ${def.message}`;
-      cases.appendChild(broken);
-      return;
-    }
-    const c = card(def, i, reduceMotion);
-    cases.appendChild(c.node);
-    cards.push(c);
-  });
+  try {
+    defs.forEach((def, i) => {
+      if (def instanceof Error) {
+        const broken = el('div', 'case case--broken');
+        broken.textContent = `${ids[i]}: ${def.message}`;
+        cases.appendChild(broken);
+        return;
+      }
+      const c = card(def, i, reduceMotion);
+      cases.appendChild(c.node);
+      cards.push(c);
+    });
+  } finally {
+    page.classList.remove('is-loading'); // even if a card throws, never leave the colophon hidden
+  }
 
   restoreScroll(cards);
 
@@ -250,7 +254,7 @@ function card(def: SceneDefinition, index: number, reduceMotion: boolean): Card 
         </dl>
         ${def.notes ? notesHtml(def.notes) : ''}
       </div>
-      <span class="open">Open the case →</span>
+      <span class="open">Open the case ${pixelArrow('right')}</span>
       </div>
     </div>
   `;

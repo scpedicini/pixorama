@@ -45,8 +45,23 @@ src/scenes/   types.ts (scene contract) · registry.ts (lazy-loaded scenes, defa
   standing-room/ the overcrowded disc (figure.ts: a dedicated person rasteriser; rim.ts: the conveyor that feeds the edge)
   starter/       template scene
 tests/        engine tests, contract tests run against every registered scene
-scripts/      snap tool (SCENE=<id> SNAP="…" pnpm snap → snaps/<id>/)
+scripts/      snap tool (SCENE=<id> SNAP="…" pnpm snap → snaps/<id>/), layout and player checks, icon/OG generators
+public/       copied to the site root as-is: the favicon set and og-image.png
 ```
+
+## Deployment
+
+Live at **https://pixel-dioramas.specr.net**. Pushing to the `prod` branch runs
+[.github/workflows/deploy.yml](.github/workflows/deploy.yml): type-check, tests and build on the
+runner, then an atomic release swap on the VPS (`$DEPLOY_BASE/releases/<sha>-<run>` with `current`
+symlinked to it) and a smoke test against the live site. Caddy serves `$DEPLOY_BASE/current`;
+its site block (cache tiers: hashed `/assets/*` immutable, other files a day, HTML `no-store`) lives in
+the web server config. Repo secrets: `SSH_HOST`, `SSH_USERNAME`, `SSH_KEY`, `SSH_KNOWN_HOSTS`,
+and `DEPLOY_BASE` (the site's Caddy `root` without `/current`).
+
+The favicons and the link-preview image are generated, not drawn by hand: `pnpm icons` (needs
+ImageMagick) redraws the favicon set from the pixel grid in `scripts/make-icons.ts`, and with a preview
+server running, `pnpm og-image` re-screenshots the catalogue into `public/og-image.png`.
 
 ---
 

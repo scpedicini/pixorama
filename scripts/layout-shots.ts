@@ -97,12 +97,6 @@ for (const engine of engines) {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(String(e)));
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-    // Playwright's Firefox can't reach external hosts from some sandboxes; fetch the fonts through Node.
-    await page.route(/fonts\.(googleapis|gstatic)\.com/, async (route) => {
-      try {
-        await route.fulfill({ response: await route.fetch() });
-      } catch {} // context closed mid-request
-    });
     await page.goto(BASE, { waitUntil: 'load' });
     await page.waitForFunction(
       () => {
@@ -120,10 +114,12 @@ for (const engine of engines) {
         return { x: Math.round(b.left), y: Math.round(b.top + scrollY), w: Math.round(b.width), h: Math.round(b.height) };
       };
       // Text wider than its own box, whether clipped or spilling visibly into a neighbour.
-      // (Inline elements report clientWidth 0 and are covered by their block parent.)
+      // (Inline elements report clientWidth 0 and are covered by their block parent;
+      // .sr-only labels are clipped on purpose.)
       const clipped = [...document.querySelectorAll('.tag *, .masthead *, .colophon *')]
         .filter((e) => {
           const h = e as HTMLElement;
+          if (h.closest('.sr-only')) return false;
           return h.clientWidth > 0 && h.scrollWidth > h.clientWidth + 1;
         })
         .map((e) => `${e.tagName.toLowerCase()}.${(e as HTMLElement).className || '-'}`);
