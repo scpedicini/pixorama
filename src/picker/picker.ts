@@ -1,0 +1,451 @@
+import { PixelBuffer } from '../engine/buffer';
+import { hex } from '../engine/color';
+import { createLoop } from '../engine/loop';
+import { pixelIcon } from '../pixel-icon';
+import { catalogueIds, loadScene } from '../scenes/registry';
+import type { SceneDefinition, SceneInstance } from '../scenes/types';
+import './picker.css';
+
+/**
+ * The catalogue: every registered scene shown as a specimen in a vitrine, at
+ * actual pixel size, with a typewritten accession tag. Hovering (or focusing)
+ * a case wakes its diorama; it freezes where you leave it. Opening a case
+ * plays the scene full-screen.
+ */
+export async function runPicker(): Promise<void> {
+  document.body.className = 'picker';
+  document.title = 'Pixel Dioramas — a catalogue of small weathers';
+  document.body.style.setProperty('--dither', `url(${ditherTile()})`);
+
+  const page = el('div', 'catalogue');
+  page.innerHTML = `
+    <div class="sidebar">
+      <header class="masthead">
+        <h1>Pixel<br /><em>Dioramas</em></h1>
+        <p class="lede">
+          Small worlds painted one square at a time, each turning forever on a loop
+          without a seam. <span class="hint">Hover a case to wake it; open it to fill the screen.</span>
+        </p>
+        <dl class="keys" aria-label="Keys inside a scene">
+          <dt>Space</dt><dd>pause</dd>
+          <dt>← →</dt><dd>step a frame</dd>
+          <dt>F</dt><dd>full screen</dd>
+          <dt>Esc</dt><dd>return here</dd>
+        </dl>
+      </header>
+      <aside class="colophon" aria-label="About these dioramas">
+        <section class="making" aria-labelledby="making-title">
+          <h2 id="making-title">How these were made</h2>
+          <p>
+            Some of these started from a reference image, others from an idea I wanted
+            to see. Each one was effectively a zero-shot prompt handled by Claude Opus 5.5.
+          </p>
+        </section>
+        <section class="making" aria-labelledby="eval-title">
+          <h2 id="eval-title">Evaluation</h2>
+          <p>
+            Are they great? No. Many of them have pretty goofy-looking rigging on their
+            articulated limbs, and the more naturally organic the creature, the blobbier
+            the result. This was more a test of how far LLMs have come at procedural
+            graphics with no outside help.
+          </p>
+        </section>
+        <nav class="elsewhere" aria-labelledby="elsewhere-title">
+          <h2 id="elsewhere-title">Elsewhere</h2>
+          <ul>${LINKS.map(linkItem).join('')}</ul>
+        </nav>
+      </aside>
+    </div>
+    <main class="cases" aria-label="Scenes"></main>
+  `;
+  document.body.appendChild(page);
+  const sidebar = page.querySelector<HTMLElement>('.sidebar')!;
+  pinMasthead(sidebar);
+  const cases = page.querySelector<HTMLElement>('.cases')!;
+
+  // The colophon (how they were made, links) rides in the sidebar on wide screens
+  // and follows the scenes on narrow ones. Moving it in the DOM, not just visually,
+  // keeps tab and screen-reader order the same as what's on screen.
+  const colophon = page.querySelector<HTMLElement>('.colophon')!;
+  const wide = window.matchMedia('(min-width: 62.5em)'); // = the CSS breakpoint
+  const placeColophon = () => {
+    const focused = colophon.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+    if (wide.matches) sidebar.append(colophon);
+    else page.append(colophon);
+    focused?.focus();
+  };
+  wide.addEventListener('change', placeColophon);
+  placeColophon();
+
+  // Touch screens can't hover: wake whichever case crosses the middle of the
+  // screen instead, and say so.
+  const canHover = window.matchMedia('(hover: hover)').matches;
+  if (!canHover) page.querySelector('.hint')!.textContent = 'Scroll a case to the middle of the screen to wake it; tap to open it full screen.';
+
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ids = catalogueIds();
+  const defs = await Promise.all(ids.map((id) => loadScene(id).catch((err: unknown) => err as Error)));
+
+  const cards: Card[] = [];
+  defs.forEach((def, i) => {
+    if (def instanceof Error) {
+      const broken = el('div', 'case case--broken');
+      broken.textContent = `${ids[i]}: ${def.message}`;
+      cases.appendChild(broken);
+      return;
+    }
+    const c = card(def, i, reduceMotion);
+    cases.appendChild(c.node);
+    cards.push(c);
+  });
+
+  restoreScroll(cards);
+
+  // Each canvas is drawn crisp (nearest-neighbour) only where every art pixel
+  // lands on a whole number of device pixels; at in-between scales nearest-
+  // neighbour drops or doubles whole rows, so those are smoothed instead.
+  const refit = () => {
+    for (const c of cards) c.fit();
+  };
+  const ro = new ResizeObserver(refit);
+  for (const c of cards) ro.observe(c.canvas);
+  window.addEventListener('resize', refit); // also fires on zoom, which changes devicePixelRatio
+
+  if (!canHover) {
+    // Watch the art, not the art-plus-tag card, so the case wakes when its picture is mid-screen.
+    const byVitrine = new Map(cards.map((c) => [c.node.querySelector('.vitrine')!, c]));
+    const band = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) byVitrine.get(e.target)?.setActive(e.isIntersecting);
+      },
+      { rootMargin: '-45% 0px -45% 0px' },
+    );
+    for (const v of byVitrine.keys()) band.observe(v);
+  }
+
+  // Build each scene and paint its poster one at a time, after first paint,
+  // so the page appears immediately even if a scene is slow to construct.
+  for (const c of cards) {
+    await new Promise((r) => setTimeout(r, 0));
+    c.wake();
+  }
+}
+
+/**
+ * Coming back from a scene (the player's back button, or the browser's), land
+ * where you left: the case you opened at the same height on screen. A reload
+ * keeps its place too. The browser can't do either alone, because
+ * the cases are built after the page loads and it gives up on a page that's
+ * still too short.
+ */
+const RETURN_KEY = 'catalogue-return';
+function restoreScroll(cards: Card[]): void {
+  history.scrollRestoration = 'manual';
+  // Layout position, not getBoundingClientRect: the cases' entrance animation moves them.
+  const pageTop = (e: HTMLElement) => {
+    let y = 0;
+    for (let n: HTMLElement | null = e; n; n = n.offsetParent as HTMLElement | null) y += n.offsetTop;
+    return y;
+  };
+  // Positions are kept relative to a case, not as a raw scroll offset, so they
+  // survive the page reflowing as it loads (web fonts growing the masthead).
+  const remember = (node: HTMLElement) =>
+    sessionStorage.setItem(RETURN_KEY, JSON.stringify({ href: node.getAttribute('href'), top: pageTop(node) - scrollY }));
+  for (const c of cards) c.node.addEventListener('click', () => remember(c.node));
+  // While scrolling (debounced), remember the first case still on screen, for a
+  // reload. Not on pagehide, which mobile browsers don't reliably fire.
+  let saveTimer = 0;
+  window.addEventListener(
+    'scroll',
+    () => {
+      clearTimeout(saveTimer);
+      saveTimer = window.setTimeout(() => {
+        const first = cards.find((c) => pageTop(c.node) + c.node.offsetHeight > scrollY) ?? cards.at(-1);
+        if (first) remember(first.node);
+      }, 150);
+    },
+    { passive: true },
+  );
+
+  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+  if (nav?.type !== 'back_forward' && nav?.type !== 'reload') return;
+  let saved: { href: string; top: number } | null = null;
+  try {
+    saved = JSON.parse(sessionStorage.getItem(RETURN_KEY) ?? 'null');
+  } catch {}
+  const target = saved && cards.find((c) => c.node.getAttribute('href') === saved.href)?.node;
+  const place = target && saved ? () => window.scrollTo(0, pageTop(target) - saved.top) : null;
+  if (!place) return;
+  const go = place;
+  go();
+  // Place it again once layout has settled (WebKit can get here before the
+  // stylesheet and fonts have, and then resets the scroll), unless the reader
+  // has already started scrolling.
+  let moved = false;
+  const mine = () => {
+    moved = true;
+  };
+  for (const ev of ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const) window.addEventListener(ev, mine, { once: true, passive: true });
+  const loaded = document.readyState === 'complete' ? Promise.resolve() : new Promise((r) => window.addEventListener('load', r, { once: true }));
+  void loaded
+    .then(() => document.fonts.ready)
+    .then(() => new Promise(requestAnimationFrame))
+    .then(() => {
+      if (!moved) go();
+    });
+}
+
+/**
+ * Keep the sidebar sticky without ever hiding its bottom: if it is taller than
+ * the window, pin it by its bottom edge (a negative top) so the page scrolls it
+ * fully into view first. (On narrow screens the sidebar is display: contents
+ * and this has no effect.)
+ */
+function pinMasthead(mast: HTMLElement): void {
+  const fit = () => {
+    const gap = Math.min(80, Math.max(24, window.innerWidth * 0.04));
+    mast.style.top = `${Math.min(gap, window.innerHeight - mast.offsetHeight - 32)}px`;
+  };
+  new ResizeObserver(fit).observe(mast);
+  window.addEventListener('resize', fit);
+  fit();
+}
+
+type Card = {
+  node: HTMLElement;
+  canvas: HTMLCanvasElement;
+  wake: () => void;
+  fit: () => void;
+  setActive: (on: boolean) => void;
+};
+
+function card(def: SceneDefinition, index: number, reduceMotion: boolean): Card {
+  const [title, subtitle] = def.title.split(/\s+[—–-]\s+/, 2);
+  const loop = createLoop(def.loopSeconds);
+
+  const a = el('a', 'case') as HTMLAnchorElement;
+  a.href = `?scene=${encodeURIComponent(def.id)}`;
+  a.style.setProperty('--i', String(index));
+  a.style.setProperty('--w', `${def.width}px`);
+  a.style.setProperty('--h', `${def.height}px`);
+  a.setAttribute('aria-label', `Open ${title}${subtitle ? `, ${subtitle}` : ''}`);
+  a.innerHTML = `
+    <div class="vitrine">
+      <canvas width="${def.width}" height="${def.height}" aria-hidden="true"></canvas>
+      <span class="glass" aria-hidden="true"></span>
+      <span class="loopbar" aria-hidden="true"><span></span></span>
+    </div>
+    <div class="tag">
+      <span class="hole" aria-hidden="true"></span>
+      <div class="tag-in">
+      <div class="tag-head">
+        <span class="no">No. ${String(index + 1).padStart(3, '0')}</span>
+        <h2>${escapeHtml(title)}</h2>
+        ${subtitle ? `<p class="sub">${escapeHtml(subtitle)}</p>` : ''}
+      </div>
+      <div class="tag-body">
+        <dl>
+          <div><dt>Dimensions</dt><dd>${def.width} × ${def.height} px</dd></div>
+          <div><dt>Loop</dt><dd>${def.loopSeconds} s</dd></div>
+        </dl>
+        ${def.notes ? notesHtml(def.notes) : ''}
+      </div>
+      <span class="open">Open the case →</span>
+      </div>
+    </div>
+  `;
+
+  const canvas = a.querySelector('canvas')!;
+  const bar = a.querySelector<HTMLElement>('.loopbar > span')!;
+  const ctx = canvas.getContext('2d')!;
+  const image = ctx.createImageData(def.width, def.height);
+  const fb = new PixelBuffer(def.width, def.height, new Uint32Array(image.data.buffer));
+  let scene: SceneInstance | null = null;
+  let t = def.posterTime ?? def.loopSeconds / 2;
+  let raf = 0;
+  let last = 0;
+  let active = false; // held awake by being mid-screen on a touch device
+  let hovered = false; // held awake by a mouse or pen over it
+
+  const paint = () => {
+    if (!scene) return;
+    scene.render(t, fb);
+    ctx.putImageData(image, 0, 0);
+    bar.style.transform = `scaleX(${t / def.loopSeconds})`;
+  };
+  const tick = (now: number) => {
+    t = loop.wrap(t + Math.min(0.1, (now - last) / 1000));
+    last = now;
+    paint();
+    raf = requestAnimationFrame(tick);
+  };
+  const start = () => {
+    if (reduceMotion || raf || !scene) return;
+    a.classList.add('is-awake');
+    last = performance.now();
+    raf = requestAnimationFrame(tick);
+  };
+  const stop = () => {
+    a.classList.remove('is-awake');
+    cancelAnimationFrame(raf);
+    raf = 0;
+  };
+  // Stay awake while anything still holds the card: hover, keyboard focus, or the touch band.
+  const sleep = () => {
+    if (!active && !hovered && !a.matches(':focus')) stop();
+  };
+  // Touch pointers enter and leave on every tap and scroll; on touch screens the
+  // mid-screen band (setActive) decides instead.
+  a.addEventListener('pointerenter', (e) => {
+    if (e.pointerType === 'touch') return;
+    hovered = true;
+    start();
+  });
+  a.addEventListener('pointerleave', (e) => {
+    if (e.pointerType === 'touch') return;
+    hovered = false;
+    sleep();
+  });
+  a.addEventListener('focus', start);
+  a.addEventListener('blur', sleep);
+  const setActive = (on: boolean) => {
+    active = on;
+    if (on) start();
+    else sleep();
+  };
+
+  const fit = () => {
+    const css = canvas.getBoundingClientRect().width / def.width;
+    if (!css) return;
+    const dev = css * window.devicePixelRatio;
+    const whole = dev >= 1 && Math.abs(dev - Math.round(dev)) < 0.02;
+    // From 3 device pixels per art pixel up, nearest-neighbour's uneven rows are too small to see.
+    canvas.classList.toggle('is-smooth', !(whole || dev >= 3));
+  };
+
+  const wake = () => {
+    try {
+      scene = def.create();
+      paint();
+      a.classList.add('is-ready');
+      if (active || a.matches(':hover, :focus')) start();
+    } catch (err) {
+      a.classList.add('case--broken');
+      console.error(`Scene "${def.id}" failed to build`, err);
+    }
+  };
+  return { node: a, canvas, wake, fit, setActive };
+}
+
+/**
+ * Notes read "Seed: …. Reference(s): <repo path>". Both stay in the scene
+ * definition for the record but are left off the tag; anything else shows.
+ */
+function notesHtml(notes: string): string {
+  const rest = notes
+    .replace(/^Seed:.*?\.(?=\s+References?:|\s*$)/, '')
+    .replace(/\s*References?:.*$/, '')
+    .trim();
+  return rest ? `<p class="notes">${escapeHtml(rest)}</p>` : '';
+}
+
+/**
+ * Pixel-art glyphs for the links, drawn on the same grid as the dioramas.
+ * X ink · p page · - faded ink · o wing blue · r ribbon crimson · . clear
+ */
+const ICONS = {
+  // The source: GitHub's cat, cut from an ink disc.
+  github: [
+    '.....XXXXX.....',
+    '...XXXXXXXXX...',
+    '..XXXXXXXXXXX..',
+    '.XXXpXXXXXpXXX.',
+    '.XXXpppppppXXX.',
+    'XXXpppppppppXXX',
+    'XXXpppppppppXXX',
+    'XXXpppppppppXXX',
+    'XXXXpppppppXXXX',
+    'XXXXXpppppXXXXX',
+    '.XXpXXpppXXXXX.',
+    '.XXXpppppXXXXX.',
+    '..XXXXpppXXXX..',
+    '...XXXpppXXX...',
+    '.....XpppX.....',
+  ],
+  // The blog: an open field notebook with a crimson ribbon.
+  blog: [
+    '...............',
+    '...............',
+    '.XXXX.....XXXX.',
+    'XppppXX.XXppppX',
+    'XppppppXppppppX',
+    'Xp----pXp----pX',
+    'XppppppXppppppX',
+    'Xp---ppXp---ppX',
+    'XppppppXppppppX',
+    'Xp----pXp----pX',
+    'XppppppXppppppX',
+    'XXXXXppXppXXXXX',
+    '.....XXrXX.....',
+    '.......r.......',
+    '......r.r......',
+  ],
+  // Bluesky: a butterfly, pinned like a specimen.
+  bluesky: [
+    '.....X...X.....',
+    '......X.X......',
+    '.XXX...X...XXX.',
+    'XoooX..X..XoooX',
+    'XooooX.X.XooooX',
+    'XoooooXXXoooooX',
+    '.XoooooXoooooX.',
+    '..XXXXXXXXXXX..',
+    '..XoooXXXoooX..',
+    '.XooooXXXooooX.',
+    '.XoooX.X.XoooX.',
+    '..XXX..X..XXX..',
+    '...............',
+    '...............',
+    '...............',
+  ],
+} satisfies Record<string, string[]>;
+
+const LINKS: Array<{ href: string; name: string; icon: keyof typeof ICONS }> = [
+  { href: 'https://github.com/scpedicini/pixorama', name: 'Source code', icon: 'github' },
+  { href: 'https://mordenstar.com/blog', name: 'Mordenstar blog', icon: 'blog' },
+  { href: 'https://bsky.app/profile/wunderbaba.bsky.social', name: 'Bluesky', icon: 'bluesky' },
+];
+
+function linkItem(link: (typeof LINKS)[number]): string {
+  return `
+    <li><a href="${link.href}" target="_blank" rel="noopener">
+      ${pixelIcon(ICONS[link.icon])}
+      <span class="name">${escapeHtml(link.name)}</span>
+    </a></li>`;
+}
+
+/** A 4×4 ordered-dither tile in two close parchment tones: the same stipple the dioramas use. */
+function ditherTile(): string {
+  const B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const size = 8;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d')!;
+  const img = ctx.createImageData(size, size);
+  const px = new Uint32Array(img.data.buffer);
+  const a = hex('#e9e1cc');
+  const b = hex('#e1d7bd');
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) px[y * size + x] = B[((y & 3) << 2) | (x & 3)] < 3 ? b : a;
+  ctx.putImageData(img, 0, 0);
+  return c.toDataURL();
+}
+
+function el(tag: string, cls: string): HTMLElement {
+  const e = document.createElement(tag);
+  e.className = cls;
+  return e;
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
+}

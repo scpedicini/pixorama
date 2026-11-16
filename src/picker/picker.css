@@ -1,0 +1,639 @@
+/*
+ * The catalogue — a natural-history cabinet for pixel dioramas.
+ * Parchment stippled with the same 4×4 Bayer dither the scenes use, ink
+ * type from IM Fell (17th-century Fell types, kin to Chard Hollow's
+ * storybook medievalism), and typewritten accession tags in Cutive Mono.
+ * Each specimen is shown inside a framed vitrine, at a whole-number scale
+ * wherever it fits.
+ *
+ * Layout, by width (page breakpoints are in em, so a larger default font
+ * moves them along with the text; 62.5em = 1000px at 16px):
+ *   < 62.5em   one column: masthead → cases → colophon (about + links)
+ *   ≥ 62.5em   sticky sidebar (masthead + colophon) beside the cases
+ * Each case then lays itself out from the width the cases column actually
+ * has (container queries on .cases), so the art never shrinks to make room
+ * for its tag:
+ *   < art+frame                 art fills the column (phones), compact tag underneath
+ *   ≥ art+frame                 art at 1×, compact two-column tag underneath
+ *   ≥ 664px + tag (940px)       tag hung beside the art; every other case steps
+ *                               in if there is room to spare
+ *   ≥ 1304px + tag (1600px), in a window ≥ 1200px tall    art at 2×
+ * The tag is sized in rem, so the thresholds are fixed art + font-relative tag.
+ * (picker.ts moves the colophon in the DOM at the 62.5em breakpoint.)
+ */
+
+body.picker {
+  --paper: #e9e1cc;
+  --paper-deep: #ddd2b6;
+  --ink: #26221d;
+  --ink-soft: #5a5246;
+  --crimson: #a3303f;
+  --saffron: #c98d27;
+  --moss: #56633f;
+  --frame: #2b2620;
+  --display: 'IM Fell English', 'Iowan Old Style', 'Palatino Linotype', Palatino, serif;
+  --display-sc: 'IM Fell English SC', 'IM Fell English', 'Iowan Old Style', Palatino, serif;
+  --type: 'Cutive Mono', 'Courier Prime', 'Courier New', monospace;
+
+  background: var(--paper) var(--dither) repeat;
+  background-size: 8px 8px;
+  image-rendering: pixelated;
+  color: var(--ink);
+  font-family: var(--display);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.catalogue {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'mast' 'cases' 'colophon';
+  max-width: 160rem;
+  margin: 0 auto;
+  padding: clamp(1.5rem, 5vw, 5rem) clamp(1rem, 3vw, 4rem) 3rem;
+}
+/* On narrow screens the sidebar dissolves so its two halves can sit either side of the cases. */
+.sidebar {
+  display: contents;
+}
+.masthead {
+  grid-area: mast;
+  margin-bottom: 2.5rem;
+  animation: rise 900ms cubic-bezier(0.2, 0.7, 0.1, 1) both;
+}
+.colophon {
+  grid-area: colophon;
+}
+
+@media (min-width: 62.5em) {
+  .catalogue {
+    grid-template-columns: clamp(13.5rem, 20vw, 24rem) minmax(0, 1fr);
+    grid-template-areas: 'side cases';
+    column-gap: clamp(2rem, 4vw, 6rem);
+  }
+  .sidebar {
+    display: block;
+    grid-area: side;
+    position: sticky;
+    top: 2rem; /* refined by pinMasthead() */
+    align-self: start;
+  }
+  .masthead {
+    margin-bottom: 0;
+  }
+}
+
+/* ── Masthead ── */
+.masthead h1 {
+  font-family: var(--display-sc);
+  font-weight: 400;
+  /* The 15vw cap keeps "Dioramas" (plus its step right) inside a phone even with large text settings. */
+  font-size: min(clamp(3rem, 10vw, 4.6rem), 15vw);
+  line-height: 0.86;
+  letter-spacing: -0.01em;
+  margin: 0 0 1.4rem;
+}
+.masthead h1 em {
+  font-family: var(--display);
+  font-style: italic;
+  color: var(--moss);
+  display: inline-block;
+  margin-left: 0.6em; /* a step, not a transform, so the heading's box includes it */
+}
+.lede {
+  font-size: clamp(1.08rem, 0.9rem + 0.6vw, 1.22rem);
+  line-height: 1.5;
+  color: var(--ink-soft);
+  max-width: 34rem;
+  margin: 0 0 1.6rem;
+}
+.keys {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.35rem 1rem;
+  margin: 0;
+  font-family: var(--type);
+  font-size: 0.85rem;
+}
+.keys dt {
+  justify-self: start;
+  padding: 0 0.4rem;
+  border: 1px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  background: var(--paper);
+}
+.keys dd {
+  margin: 0;
+  color: var(--ink-soft);
+  align-self: center;
+}
+/* Touch-first devices (phones, tablets without a trackpad) don't get the key list;
+   the player shows on-screen controls instead. Same test as src/input.ts. */
+@media (hover: none) and (pointer: coarse) {
+  .keys {
+    display: none;
+  }
+}
+
+/* Tablet-width single column: title on the left, lede and keys beside it. */
+@media (40em <= width < 62.5em) {
+  .masthead {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: 'title lede' 'title keys';
+    grid-template-rows: auto 1fr;
+    column-gap: clamp(2rem, 6vw, 4rem);
+    align-items: start;
+  }
+  .masthead h1 {
+    grid-area: title;
+    margin: 0;
+  }
+  .lede {
+    grid-area: lede;
+    margin-top: 0.3rem;
+  }
+  .keys {
+    grid-area: keys;
+  }
+}
+
+@media (min-width: 62.5em) {
+  .sidebar {
+    container-type: inline-size;
+  }
+  /* Sized from the sidebar itself: "Dioramas" plus its 0.6em step is ~4.1em wide in
+     IM Fell (Firefox and Safari set it a little wider than Chrome), so 23cqi always fits. */
+  .masthead h1 {
+    font-size: clamp(2.6rem, 23cqi, 6rem);
+    margin-bottom: 1.6rem;
+  }
+  .lede {
+    max-width: 22rem;
+    margin-bottom: 2rem;
+  }
+}
+
+/* ── Colophon: how they were made, the verdict, links ── */
+.colophon h2 {
+  font-family: var(--type);
+  font-weight: 400;
+  font-size: 0.75rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--crimson);
+  margin: 0 0 0.6rem;
+}
+.making p {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+.colophon > * + * {
+  margin-top: 1.8rem;
+}
+/* At the foot of a single-column page: a ruled strip, in columns once there's room. */
+@media (width < 62.5em) {
+  .colophon {
+    margin-top: clamp(3rem, 8vw, 5rem);
+    padding-top: 1.6rem;
+    border-top: 1px solid rgba(38, 34, 29, 0.35);
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    gap: 2rem clamp(1.5rem, 4vw, 3rem);
+    align-items: start;
+  }
+  .colophon > * + * {
+    margin-top: 0;
+  }
+  .elsewhere {
+    grid-column: 1 / -1;
+  }
+  .elsewhere ul {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: 0.4rem 1.5rem;
+  }
+}
+@media (min-width: 62.5em) {
+  .colophon {
+    margin-top: 2.2rem;
+    max-width: 22rem;
+  }
+}
+
+/* ── Elsewhere: links, each with a pixel glyph ── */
+.elsewhere h2 {
+  margin-bottom: 0.7rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid rgba(38, 34, 29, 0.25);
+}
+.elsewhere ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+.elsewhere a {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  column-gap: 0.8rem;
+  align-items: center;
+  min-height: 44px; /* a comfortable tap target */
+  color: inherit;
+  text-decoration: none;
+}
+.elsewhere .glyph {
+  width: 30px;
+  height: 30px;
+  transition: transform 220ms cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+.elsewhere .name {
+  font-size: 1.1rem;
+  line-height: 1.1;
+  border-bottom: 1px solid transparent;
+  justify-self: start;
+  transition: border-color 200ms ease, color 200ms ease;
+}
+.elsewhere a:hover .glyph,
+.elsewhere a:focus-visible .glyph {
+  transform: translate(-1px, -2px);
+}
+.elsewhere a:hover .name,
+.elsewhere a:focus-visible .name {
+  color: var(--crimson);
+  border-color: currentColor;
+}
+.elsewhere a:focus-visible {
+  outline: 2px solid var(--saffron);
+  outline-offset: 3px;
+}
+.px-X { fill: var(--ink); }
+.px-p { fill: #f4eedd; }
+.px-f { fill: #a89b80; }
+.px-o { fill: #4a78a8; }
+.px-r { fill: var(--crimson); }
+
+/* ── The cases ── */
+.cases {
+  grid-area: cases;
+  container: cases / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(3rem, 7vw, 7rem);
+  padding-top: 0.5rem;
+}
+
+.case {
+  --lift: 0px;
+  --s: 1; /* whole-number art scale */
+  --pad: 12px; /* vitrine frame */
+  --art: calc(var(--w) * var(--s));
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  /* Tag underneath: the case is exactly as wide as its vitrine. */
+  width: min(100%, calc(var(--art) + 2 * var(--pad)));
+  color: inherit;
+  text-decoration: none;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  animation: rise 900ms cubic-bezier(0.2, 0.7, 0.1, 1) both;
+  animation-delay: calc(180ms + var(--i) * 140ms);
+}
+/* Single column: centre the specimens under the full-width masthead. */
+@media (width < 62.5em) {
+  .case {
+    margin-inline: auto;
+  }
+}
+
+.vitrine {
+  position: relative;
+  padding: var(--pad);
+  background: var(--frame);
+  box-shadow:
+    inset 0 0 0 2px #4a4136,
+    inset 0 0 0 6px var(--frame),
+    inset 0 0 0 7px #6d5f4c,
+    0 1px 0 1px rgba(255, 245, 220, 0.25),
+    10px 14px 0 -2px rgba(38, 34, 29, 0.18),
+    0 calc(18px + var(--lift)) 30px -14px rgba(38, 34, 29, 0.55);
+  transform: translateY(calc(var(--lift) * -1));
+  transition:
+    transform 380ms cubic-bezier(0.2, 0.7, 0.1, 1),
+    box-shadow 380ms cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+.vitrine canvas {
+  display: block;
+  width: var(--art);
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: var(--w) / var(--h);
+  image-rendering: pixelated;
+  background: #2f3330;
+  filter: saturate(0.55) brightness(0.92);
+  transition: filter 500ms ease;
+}
+/* Set from JS where the art lands between whole device pixels. */
+.vitrine canvas.is-smooth {
+  image-rendering: auto;
+}
+/* Glass: a soft diagonal sheen that slides away when the case is woken. */
+.glass {
+  position: absolute;
+  inset: var(--pad);
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 30%, rgba(255, 250, 235, 0.16) 42%, transparent 52%, transparent 70%, rgba(255, 250, 235, 0.08) 76%, transparent 82%);
+  background-size: 250% 100%;
+  background-position: 0% 0;
+  transition: background-position 900ms cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+/* The loop, drawn as a thread along the bottom of the frame. */
+.loopbar {
+  position: absolute;
+  left: var(--pad);
+  right: var(--pad);
+  bottom: calc(var(--pad) / 3);
+  height: 2px;
+  background: rgba(233, 225, 204, 0.12);
+}
+.loopbar > span {
+  display: block;
+  height: 100%;
+  background: var(--saffron);
+  transform-origin: 0 50%;
+  transform: scaleX(0);
+}
+
+/* The accession tag: a typed card. By default it is pinned under the vitrine. */
+.tag {
+  position: relative;
+  z-index: 1;
+  container: tag / inline-size; /* the tag's own width picks its layout */
+  margin: -0.6rem 0.8rem 0;
+  padding: 1.1rem 1.1rem 1rem 1.5rem;
+  background: #f4eedd;
+  border: 1px solid #cfc3a3;
+  box-shadow: 3px 4px 0 rgba(38, 34, 29, 0.12);
+  font-family: var(--type);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere; /* last resort for long words in a narrow tag at large text sizes */
+  transform: rotate(-0.6deg);
+  transition: transform 380ms cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+.tag-in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'head' 'body' 'open';
+}
+.tag-head {
+  grid-area: head;
+  min-width: 0;
+}
+.tag-body {
+  grid-area: body;
+  min-width: 0;
+}
+.hole {
+  position: absolute;
+  top: 0.7rem;
+  left: 0.7rem;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--paper-deep);
+  box-shadow: inset 1px 1px 0 rgba(38, 34, 29, 0.35);
+}
+.tag .no {
+  display: block;
+  color: var(--crimson);
+  letter-spacing: 0.14em;
+  margin-bottom: 0.4rem;
+}
+.tag h2 {
+  font-family: var(--display-sc);
+  font-weight: 400;
+  /* Capped by the tag's own width so long names fit a phone tag even with large text. */
+  font-size: min(clamp(1.6rem, 1.3rem + 1vw, 1.9rem), 11cqi);
+  line-height: 1;
+  margin: 0;
+}
+.tag .sub {
+  font-family: var(--display);
+  font-style: italic;
+  font-size: 1.05rem;
+  color: var(--ink-soft);
+  margin: 0.25rem 0 0.8rem;
+}
+.tag dl {
+  margin: 0 0 0.7rem;
+  padding-top: 0.55rem;
+  border-top: 1px dashed #bfb18e;
+}
+/* Compact: label and value on one line. The cqi caps shrink the type instead
+   of wrapping it when the tag is narrow or the text size is large; only if a
+   minimum font size setting stops that does the value drop below its label. */
+.tag dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: min(0.8rem, 3cqi);
+  white-space: nowrap;
+}
+.tag dt {
+  flex: 0 0 auto;
+  min-width: min(6.5rem, 32cqi);
+  font-size: min(0.68rem, 3.3cqi);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.tag dd {
+  margin: 0 0 0.2rem;
+  min-width: 0;
+  font-size: min(1em, 4.6cqi);
+}
+/* The particulars' own column, for the cqi caps above. */
+.tag-body {
+  container-type: inline-size;
+}
+.tag .notes {
+  margin: 0 0 0.8rem;
+  color: var(--ink-soft);
+  font-size: 0.76rem;
+  overflow-wrap: anywhere;
+}
+.tag .open {
+  grid-area: open;
+  justify-self: start;
+  align-self: end;
+  color: var(--crimson);
+  border-bottom: 1px solid transparent;
+  transition: border-color 200ms ease;
+}
+
+/* A phone-width tag keeps to the essentials, so it doesn't outweigh the picture. */
+@container tag (width < 25rem) {
+  .tag-in {
+    margin: -0.15rem -0.3rem -0.1rem -0.4rem; /* claw back some of the card's padding */
+  }
+  .tag .notes {
+    display: none;
+  }
+  .tag dl {
+    margin-bottom: 0.5rem;
+  }
+}
+
+/* Phones: a thinner frame gives the art back a few pixels. */
+@container cases (max-width: 479.98px) {
+  .case {
+    --pad: 7px;
+  }
+  .tag {
+    margin-inline: 0.5rem;
+  }
+}
+
+/* A wide tag (under 1× art): name on the left, particulars on the right. */
+@container tag (min-width: 31.25rem) {
+  .tag-in {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    grid-template-areas: 'head body' 'open body';
+    grid-template-rows: 1fr auto;
+    column-gap: 1.4rem;
+  }
+  .tag .sub {
+    margin-bottom: 0.6rem;
+  }
+  .tag dl {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .tag-body {
+    padding-left: 1.4rem;
+    border-left: 1px dashed #bfb18e;
+  }
+  .tag .notes {
+    margin: 0;
+  }
+}
+
+/* Room to hang the tag beside the art, as a full card. */
+@container cases (min-width: calc(664px + 17.25rem)) {
+  .case {
+    grid-template-columns: auto minmax(13rem, 17rem);
+    width: fit-content;
+    max-width: 100%;
+  }
+  .tag {
+    margin: 2.2rem 0 0;
+    padding: 1.4rem 1.3rem 1.2rem 1.6rem;
+    transform: rotate(-0.8deg) translate(-0.9rem, 0);
+  }
+  .tag .sub {
+    margin-bottom: 0.9rem;
+  }
+  /* Label above value here, so values may wrap and keep their full size. */
+  .tag dl > div {
+    display: block;
+    white-space: normal;
+  }
+  .tag dt {
+    font-size: 0.68rem;
+  }
+  .tag dd {
+    margin-bottom: 0.45rem;
+    font-size: 1em;
+  }
+  .tag .notes {
+    margin-bottom: 0.9rem;
+  }
+  /* The full card is narrow too, but it isn't a phone tag: keep every particular. */
+  .tag .notes {
+    display: block;
+  }
+  /* A broken grid: every other specimen swaps its tag to the left and, when
+     there's width to spare, steps in. */
+  .case:nth-child(even) {
+    grid-template-columns: minmax(13rem, 17rem) auto;
+    margin-left: clamp(0px, 100cqw - var(--art) - 2 * var(--pad) - 17rem - 1rem, 9rem);
+  }
+  .case:nth-child(even) .vitrine {
+    order: 2;
+  }
+  .case:nth-child(even) .tag {
+    transform: rotate(0.9deg) translate(0.9rem, 2.4rem);
+  }
+}
+
+/* Large screens with the height to match: double size (a 2× frame, its tag and a little air). */
+@media (min-height: 1200px) {
+  @container cases (min-width: calc(1304px + 18.5rem)) {
+    .case {
+      --s: 2;
+    }
+  }
+}
+
+/* ── Awake: hovered or focused (or mid-screen, on touch) ── */
+.case.is-awake,
+.case:hover,
+.case:focus-visible {
+  --lift: 6px;
+}
+/* On touch screens a case wakes by crossing the middle of the screen; lifting it
+   would nudge it back out of that band and set it flickering awake/asleep. */
+@media (hover: none) {
+  .case.is-awake {
+    --lift: 0px;
+  }
+}
+.case.is-awake .vitrine canvas,
+.case:focus-visible .vitrine canvas {
+  filter: none;
+}
+.case.is-awake .glass {
+  background-position: 100% 0;
+}
+.case:hover .tag .open,
+.case:focus-visible .tag .open {
+  border-color: currentColor;
+}
+.case:focus-visible .vitrine {
+  outline: 3px solid var(--saffron);
+  outline-offset: 5px;
+}
+.case:not(.is-ready) .vitrine canvas {
+  background:
+    repeating-linear-gradient(135deg, rgba(233, 225, 204, 0.05) 0 6px, transparent 6px 12px),
+    #2f3330;
+}
+.case--broken {
+  font-family: var(--type);
+  color: var(--crimson);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .masthead,
+  .case {
+    animation: none;
+  }
+  .vitrine,
+  .tag,
+  .glass {
+    transition: none;
+  }
+}

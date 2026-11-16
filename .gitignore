@@ -147,3 +147,11 @@ vite.config.ts.timestamp-*
 
 # Turbo Repo
 .turbo
+
+*.local
+.DS_Store
+snaps
+.playwright-mcp
+shots/
+
+tmp/

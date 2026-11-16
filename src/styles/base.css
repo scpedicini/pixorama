@@ -1,0 +1,138 @@
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+/* ── Player: the diorama alone, edge to edge ── */
+body.player {
+  height: 100vh;
+  height: 100dvh; /* mobile toolbars: the visible height, not the largest */
+  overflow: hidden;
+  background: #161a17;
+  display: grid;
+  place-items: center;
+}
+body.player canvas {
+  display: block;
+}
+.player-error {
+  font: 15px/1.6 'Cutive Mono', ui-monospace, monospace;
+  color: #e9dfc4;
+  padding: 3rem;
+}
+.player-error a {
+  color: #e9ad3c;
+}
+
+/* ── Player controls: back to the catalogue, pause, step, full screen ── */
+body.player {
+  touch-action: manipulation; /* no double-tap zoom delay on the buttons; pinch still works */
+}
+body.player.is-idle {
+  cursor: none;
+}
+.hud {
+  --hud-ink: #e9dfc4;
+  --hud-bg: rgb(22 26 23 / 0.82);
+  --hud-edge: rgb(233 223 196 / 0.28);
+  --hud-hot: #e9ad3c;
+  --gap: max(12px, env(safe-area-inset-left), env(safe-area-inset-right));
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: max(12px, env(safe-area-inset-top)) var(--gap) max(14px, env(safe-area-inset-bottom));
+  font: 15px/1.2 'Cutive Mono', ui-monospace, monospace;
+  color: var(--hud-ink);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+/* Shown on request, and always while something in it has keyboard focus. */
+.hud.is-shown,
+.hud:has(:focus-visible) {
+  opacity: 1;
+}
+.hud.is-shown .hud-top > *,
+.hud.is-shown .hud-bar,
+.hud:has(:focus-visible) .hud-top > *,
+.hud:has(:focus-visible) .hud-bar {
+  pointer-events: auto;
+}
+.hud-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.hud-title {
+  margin: 0;
+  font: inherit;
+  font-size: 15px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 0 #000, 0 0 6px #000;
+  min-width: 0;
+}
+.hud-bar {
+  align-self: center;
+  display: flex;
+  gap: 8px;
+}
+.hud-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--hud-edge);
+  border-radius: 0;
+  background: var(--hud-bg);
+  box-shadow: 2px 2px 0 rgb(0 0 0 / 0.6);
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.hud-btn .glyph {
+  width: 18px; /* 9-pixel glyphs at 2 CSS px per pixel */
+  height: 18px;
+  flex: none;
+  pointer-events: none; /* the button is always the target */
+}
+.hud-btn .px-X {
+  fill: currentColor;
+}
+.hud-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 rgb(0 0 0 / 0.6);
+}
+@media (hover: hover) {
+  .hud-btn:hover {
+    color: var(--hud-hot);
+    border-color: currentColor;
+  }
+}
+.hud-btn:focus-visible {
+  outline: 2px solid var(--hud-hot);
+  outline-offset: 2px;
+}
+.hud-play {
+  min-width: 64px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud {
+    transition: none;
+  }
+}
