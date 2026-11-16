@@ -16,6 +16,8 @@ export interface SceneDefinition {
   /** URL-safe id, used as `?scene=<id>` and `SCENE=<id>`. */
   id: string;
   title: string;
+  /** One or two sentences on what the scene is, shown on the catalogue tag under the subtitle. Optional. */
+  description?: string;
   /** Native art resolution in pixels (positive integers). Shown at the largest whole-number scale that fits. */
   width: number;
   height: number;

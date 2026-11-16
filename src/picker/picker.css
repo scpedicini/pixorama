@@ -435,6 +435,12 @@ body.picker {
   color: var(--ink-soft);
   margin: 0.25rem 0 0.8rem;
 }
+.tag .desc {
+  margin: -0.3rem 0 0.8rem;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
 .tag dl {
   margin: 0 0 0.7rem;
   padding-top: 0.55rem;

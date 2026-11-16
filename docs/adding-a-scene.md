@@ -22,6 +22,7 @@ Then edit `src/scenes/<id>/index.ts`:
   - 384×216 is 5× (very chunky).
 - **`loopSeconds`** is the loop length. Set it in the scene's `timing.ts` (`createLoop(seconds)`) and read it back from there.
 - **`title`** reads as `"Name — subtitle"`, and the catalogue splits it at the dash.
+- **`description`** (optional) is one or two sentences on what the scene is about, shown on the tag under the subtitle. Keep it short enough to fit the card.
 - **`notes`** (optional) credit the seed and references. Neither is shown on the tag; any other text is.
 - **`posterTime`** (optional) is the loop time shown as the catalogue thumbnail. Pick a flattering moment; the default is mid-loop.
 

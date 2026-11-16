@@ -246,6 +246,7 @@ function card(def: SceneDefinition, index: number, reduceMotion: boolean): Card 
         <span class="no">No. ${String(index + 1).padStart(3, '0')}</span>
         <h2>${escapeHtml(title)}</h2>
         ${subtitle ? `<p class="sub">${escapeHtml(subtitle)}</p>` : ''}
+        ${def.description ? `<p class="desc">${escapeHtml(def.description)}</p>` : ''}
       </div>
       <div class="tag-body">
         <dl>

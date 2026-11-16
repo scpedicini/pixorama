@@ -6,6 +6,8 @@ import { LOOP } from './timing';
 const mossflower: SceneDefinition = {
   id: 'mossflower',
   title: 'Mossflower — a rainy-day diorama',
+  description:
+    "A little Redwall-style hollow where the woodland creatures go about their rainy day. Whatever soup the badger's cooking will never sound as good as the candied chestnuts in Brian Jacques's books.",
   width: W,
   height: H,
   loopSeconds: LOOP,

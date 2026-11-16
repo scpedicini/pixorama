@@ -5,6 +5,8 @@ import { LOOP } from './timing';
 const cactusDance: SceneDefinition = {
   id: 'cactus-dance',
   title: 'Cactus Fiesta — a desert dance on a floating mesa',
+  description:
+    "Part Cactuar from Final Fantasy, part the desert map in Super Mario Bros. 3, where the cacti do a little booty dance.",
   width: W,
   height: H,
   loopSeconds: LOOP,
