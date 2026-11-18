@@ -25,9 +25,10 @@ export const DEFAULT_SCENE_ID = 'mossflower';
 
 /**
  * Registered and playable by URL (`?scene=starter`), but left out of the
- * catalogue: the starter is a template to copy, not a diorama to show.
+ * catalogue: the starter is a template to copy, not a diorama to show, and
+ * the first Dragon Oven has been superseded by Dragon Oven 2.
  */
-export const UNLISTED: ReadonlySet<string> = new Set(['starter']);
+export const UNLISTED: ReadonlySet<string> = new Set(['starter', 'dragon-oven']);
 
 export function sceneIds(): string[] {
   return Object.keys(SCENES);

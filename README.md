@@ -8,10 +8,10 @@ native resolution and shown pixel-perfect at whole-number scale.
 | **The catalogue**: pick a scene (hover a case to wake it; on touch screens, scroll it to mid-screen) | `/` | — |
 | **Mossflower**: a rainy medieval hamlet under a great oak | `?scene=mossflower` | 640×360 (3× at 1080p) · 32 s |
 | **Cactus Fiesta**: dancing cacti on a floating desert mesa | `?scene=cactus-dance` | 640×360 (3× at 1080p) · 32 s |
-| **The Dragon Oven**: marshmallows over a cannulated stomach | `?scene=dragon-oven` | 640×360 (3× at 1080p) · 32 s |
 | **Dragon Oven 2**: a slumbering furnace and far too many marshmallows | `?scene=dragon-oven-2` | 640×360 (3× at 1080p) · 32 s |
 | **Cloud Bite**: a thirsty giraffe on the savannah | `?scene=giraffe-biting` | 640×360 (3× at 1080p) · 32 s |
 | **Standing Room Only**: an overfull disc of land spilling its people into space | `?scene=standing-room` | 640×360 (3× at 1080p) · 24 s |
+| **The Dragon Oven**: the first attempt, superseded by Dragon Oven 2 (not listed in the catalogue) | `?scene=dragon-oven` | 640×360 (3× at 1080p) · 32 s |
 | **Starter**: a minimal template to copy (not listed in the catalogue; see `UNLISTED` in `registry.ts`) | `?scene=starter` | 480×270 (4× at 1080p) · 12 s |
 
 ```
