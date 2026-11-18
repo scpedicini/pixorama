@@ -23,7 +23,7 @@ export async function runPicker(): Promise<void> {
       <header class="masthead">
         <h1>Pixel<br /><em>Dioramas</em></h1>
         <p class="lede">
-          A handful of tiny pixel-art scenes, each one playing on an endless loop.
+          An experiment in automating procedurally generated animations based on a handful of old sketches from when I was a very bored kid in elementary school.
           <span class="hint">Hover over a picture to start the animation, or open it to watch full screen.</span>
         </p>
         <dl class="keys" aria-label="Keys inside a scene">
