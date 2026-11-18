@@ -10,6 +10,7 @@ import { type SceneDefinition, validateDefinition } from './types';
 export const SCENES: Record<string, () => Promise<{ default: SceneDefinition }>> = {
   'giraffe-biting': () => import('./giraffe-biting'),
   'dragon-oven': () => import('./dragon-oven'),
+  'dragon-oven-2': () => import('./dragon-oven-2'),
   mossflower: () => import('./mossflower'),
   'standing-room': () => import('./standing-room'),
   'cactus-dance': () => import('./cactus-dance'),
