@@ -34,6 +34,7 @@ body.picker {
   --display: var(--font-fell); /* font stacks: src/styles/fonts.css */
   --display-sc: var(--font-fell-sc);
   --type: var(--font-mono);
+  --prose-size: clamp(1.08rem, 0.9rem + 0.6vw, 1.22rem); /* the lede and the colophon's paragraphs */
 
   background: var(--paper) var(--dither) repeat;
   background-size: 8px 8px;
@@ -107,7 +108,7 @@ body.picker {
   margin-left: 0.6em; /* a step, not a transform, so the heading's box includes it */
 }
 .lede {
-  font-size: clamp(1.08rem, 0.9rem + 0.6vw, 1.22rem);
+  font-size: var(--prose-size);
   line-height: 1.5;
   color: var(--ink-soft);
   max-width: 34rem;
@@ -192,7 +193,7 @@ body.picker {
 }
 .making p {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--prose-size);
   line-height: 1.5;
   color: var(--ink-soft);
 }
